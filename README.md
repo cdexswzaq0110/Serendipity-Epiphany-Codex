@@ -215,11 +215,11 @@ python se.py memory-config --db .se-state/memory.sqlite --scope project
 
 ```powershell
 # Windows PowerShell
-python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-2.1.0 --dest .agents/skills
+python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-2.2.0 --dest .agents/skills
 python scripts/sync_skills.py check --dest .agents/skills
 ```
 
-預設只安裝九個核心 skill；需要 SE extended 集合時才加 `--with-extended`。四個 Codex 專屬 skill 的 canonical 來源在 `skills-local/`，同步器會拒絕名稱衝突並以暫存目錄驗證後整體替換目的地。
+預設只安裝九個核心 skill；需要 SE extended 集合時才加 `--with-extended`（例如 2.2.0 新增的 `se-agent-eval`：為 LLM 功能或 agent 設計可重跑的評估）。四個 Codex 專屬 skill 的 canonical 來源在 `skills-local/`，同步器會拒絕名稱衝突並以暫存目錄驗證後整體替換目的地。
 
 ```powershell
 # Windows PowerShell；先將 $target 設為你要使用的現有 Git 專案
