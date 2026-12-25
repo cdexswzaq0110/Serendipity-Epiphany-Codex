@@ -1,105 +1,89 @@
-# 韌性與可觀測性檢查表（Stage 8）
+# Stage 8: Resilience and Observability Checklist
 
-跑一遍就好，不需要每項深入。**跑過但判定不適用，要寫出不適用的理由**——空白與「不適用」是兩回事。
+Go through every group as working notes. In the deliverable, include only the items that led to a decision, plus one line naming what does not apply and why. A blank does not tell the reader whether you considered it.
 
----
+If an answer is already in another section, point to it. Do not write it twice.
 
-## 韌性
+## Competing for state
 
-### 資源競爭
+- Which operations compete for the same state? What protects it? Go from simple to complex: conditional update, row lock, optimistic concurrency, reservation.
+- If several locks are taken, are they always taken in the same order?
+- Is there a hot key? Can the problem be changed instead, by splitting a counter or aggregating beforehand?
 
-```
-□ 有哪些操作會競爭同一份狀態？用什麼保護？
-   （atomic update → row lock → OCC → 預留機制，複雜度由低到高）
-□ 用了鎖 → 有序加鎖防 deadlock 了嗎？
-□ 有沒有 hot partition / celebrity problem？
-   能不能改變問題本身？（counter striping、預先聚合、把熱點拆成 N 個 key）
-```
+Use a single-node solution first. If `UPDATE ... WHERE status = 'available'` solves it, do not introduce a distributed lock.
 
-**複雜度階梯：先用單節點解法，撐不住才上多節點。** 能用一句 `UPDATE ... WHERE status='available'` 的 conditional update 解掉的，不要先上分散式鎖。
+## Overload
 
-### 過載保護（六層）
-
-```
-□ Rate limiting        per user / IP / tenant / endpoint
-□ Concurrency limiting 保護執行緒池與連線池（比 rate limit 更貼近真實資源）
-□ Queue 削峰           哪些工作可以非同步？
-□ Auto-scaling         觸發指標是什麼？優先用 queue depth 或 P99 latency，不是只看 CPU
-□ Load shedding        過載時先丟什麼？重試請求 → 低優先級 → 非核心
-□ Request prioritization / Bulkhead / Backpressure
-   哪些依賴需要隔離？（3–5 個開始）下游能不能告訴上游放慢？
-```
-
-**Queue 吸收 burst，但不能掩蓋永久過載。** 佇列一直長就是容量不足，不是佇列不夠大。
-
-### 可靠傳遞（六道防線）
-
-```
-□ Timeout        每個外部呼叫都有嗎？值怎麼定的？（下游 P99 的 2–3 倍）
-□ Retry          哪些該重試？5xx / timeout 該；4xx / 業務錯誤不該
-□ Idempotency    會改變狀態的操作有冪等鍵嗎？
-□ Backoff+Jitter 有指數退避加抖動嗎？（沒 jitter 會同步重試造成第二波尖峰）
-□ Failover       切換時會不會丟資料？同步 / 半同步 / consensus / fencing token
-□ Fallback       降級回應是什麼？circuit breaker 打開後回什麼？
-```
-
-**Timeout 是最基本、也最常被遺忘的一道。** 沒有 timeout 的呼叫會把上游的執行緒池吃光，一個慢下游拖垮整條鏈。
-
-### 資料保護
-
-```
-□ Queue 是 at-least-once → consumer 冪等了嗎？（去重表 + 同事務寫入）
-□ DLQ 有告警嗎？誰處理？
-□ Reconciliation job：DB 與外部系統（storage / 第三方）的對帳
-□ 部分失敗的清理：上傳成功但 metadata 寫入失敗，誰負責回收？
-```
-
----
-
-## 可觀測性
-
-### Metrics — 四個黃金信號
-
-```
-□ Latency     區分成功與失敗請求（失敗常常很快，會拉低平均）
-□ Traffic     RPS
-□ Errors      區分顯性 5xx 與隱性錯誤（回 200 但內容是錯的）
-□ Saturation  CPU / 記憶體 / 連線池 / queue depth
-```
-
-**對症狀警告，不對原因警告**：
-
-- ❌ CPU > 80%（警告疲勞，而且 CPU 高不一定有人受影響）
-- ✅ 錯誤率 > 1%、P99 延遲 > 1 秒（使用者真的感受到了）
-
-### 依系統類型的專屬指標
-
-| 系統 | 專屬指標 |
+| Layer | Question |
 |---|---|
-| Cache | hit rate、eviction rate、hot key 分布、DB fallback QPS、origin offload |
-| Queue | queue depth、oldest message age、consumer lag、retry rate、DLQ count |
-| Sharded | per-shard QPS/CPU/latency、traffic skew、cross-shard query 次數 |
-| 即時 | active connections、reconnect rate、pub/sub lag、per-topic subscriber |
-| 搜尋 | search latency、indexing latency、sync lag、segment count、shard size |
-| 長任務 | scheduled delay、processing time by job type、duplicate execution count |
+| Rate limiting | Per user, IP, tenant or endpoint? |
+| Concurrency limiting | What protects thread and connection pools? |
+| Queueing | Which work can wait? |
+| Autoscaling | What triggers it? Queue depth or latency usually says more than CPU. Is it fast enough for the spike? |
+| Load shedding | What is dropped first? Usually retries, then low priority, then non-core features |
+| Isolation and backpressure | Which dependencies need their own pool? Can downstream slow upstream down? |
 
-> **全域平均會騙人。** 看 p95/p99、per-key、per-shard、per-tenant。一個 shard 燒到 100% 而其他九個閒著，平均只有 10%。
+A queue absorbs a burst. It does not fix a permanent shortage: a queue that keeps growing means too little capacity, not too small a queue.
 
-### Logs
+## Calls that can fail
 
-結構化 JSON + correlation ID · INFO 取樣、ERROR 100% 保留 · TTL 30–90 天。
+| Defence | Question |
+|---|---|
+| Timeout | Does every external call have one? Start at 2-3x the dependency's p99, within the caller's own budget |
+| Retry | **Only when repeating is safe:** a read, an idempotent write or a call with an idempotency key. Then retry timeouts, 5xx and 429, but not other 4xx or business errors. If a duplicate would break a red line, do not retry an unclear result; see "At least once or at most once?" in `deep-dive-patterns.md` |
+| Idempotency | Does each state-changing call carry a key? |
+| Backoff and jitter | Without jitter, clients retry together and cause a second spike |
+| Failover | Can switching lose data, or leave two leaders? |
+| Fallback | What does the user see when the dependency is down? |
 
-```
-❌ logger.info("User 123 created order 456 for $100")
-✅ logger.info("order_created", user_id=123, order_id=456, amount=100)
-```
+Timeouts are the most basic defence and the most often forgotten. Without one, a slow dependency fills the caller's thread pool and takes it down as well.
 
-### Traces
+## Protecting data
 
-OpenTelemetry + 跨服務 context 傳遞。
+- Queues usually deliver at least once. Do consumers deduplicate in the same transaction as their write?
+- Who is alerted by the dead-letter queue, and what do they do?
+- What reconciles your database with external systems, and how often?
+- If an upload succeeds but saving its metadata fails, what cleans up?
+- Backups: are they on a different machine or service from the database? How much data may be lost, how long may recovery take, and has a restore been tested?
+- After a restore, which external actions (payments, messages) might be repeated, and how are they reconciled first?
 
-**三者的排查流程**：Metrics 告訴你**有問題**（P99 跳了）→ Traces 告訴你**在哪一段**（下游某服務慢）→ Logs 告訴你**為什麼**（那個 request 的實際錯誤）。
+## Metrics
 
-### SLI / SLO / Error Budget
+| Signal | Note |
+|---|---|
+| Latency | Separate successes from failures. Fast failures make the average look good |
+| Traffic | Requests per second, by path |
+| Errors | Include silent ones: status 200 with wrong content |
+| Saturation | CPU, memory, connection pool, queue depth |
 
-**SLO 不應該是 100%。** 99.9% → 每月 43 分鐘預算。預算的用途是決定「現在該衝功能還是該修穩定性」。
+Metrics by component:
+
+| Component | Watch |
+|---|---|
+| Cache | Hit rate, evictions, hot keys, database load on a miss |
+| Queue | Depth, age of the oldest message, consumer lag, retries, dead letters |
+| Shards | Load and latency per shard, skew, cross-shard queries |
+| Real-time | Open connections, reconnect rate, publish lag |
+| Search | Query latency, indexing lag |
+| Long tasks | Start delay, duration by type, duplicate runs |
+
+Global averages hide problems. One shard at 100% and nine idle ones average 10%.
+
+## Alerts
+
+**Wake people for symptoms, not causes.**
+
+- Bad: CPU above 80%. Users may not be affected.
+- Good: error rate above 1%, or p99 above the target for 5 minutes. Users feel it.
+
+Broken invariants are the exception. Alert on the first double booking, not on a rate.
+
+An availability target should not be 100%. A 99.9% target allows about 43 minutes of failure in a 30-day month, and that budget tells the team when to pause features and fix stability.
+
+## Logs and traces
+
+- Structured logs with a request ID, no personal data or secrets.
+- Sample routine logs, keep all errors, set a retention period.
+- Trace requests across services once there is more than one.
+
+Order of use: metrics show **that** something is wrong, traces show **where**, logs show **why**.

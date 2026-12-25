@@ -1,47 +1,47 @@
 ---
 name: se-minimal-implementation
-description: 依工作單搜尋既有實作並用最小可運作變更完成需求，禁止 stub，且只有取得新的驗證證據才能宣稱完成；在開始改程式時使用。
+description: Implements a work order with the smallest working change after searching for existing code. No stubs, and "done" requires fresh verification evidence. Use when starting to change code.
 ---
 
-# 最小實作
+# Minimal Implementation
 
-## 何時用／何時不用
+## When to use it, and when not
 
-在工作單與驗收條件已足夠清楚、要修改程式時使用。需求仍有會造成重做的缺口時先釐清；純研究或只讀審查不用。
+Use it when the work order and acceptance criteria are clear enough and code needs to change. If a gap in the requirement would cause rework, clarify it first. Do not use it for pure research or read-only review.
 
-## 步驟
+## Steps
 
-1. 讀工作單、驗收條件、專案指令與相關程式；確認分支與工作樹：在 main 上就自己開分支（可逆，不必為此停下來問），不屬於這個任務的未提交變更原樣保留，commit 時只加自己改的檔。
-2. 先搜尋既有函式、套件、平台能力與相似測試，避免重複實作。
-3. 先問這件事需不需要模型：判定條件寫得成腳本的（rename、grep、格式、lint、test、build）交給腳本、既有指令或 CI；需要語意判斷的才自己寫。再依階梯選最小方案：不用寫 → 已經有 → 標準庫 → 平台原生 → 已裝依賴 → 短小新增 → 最小可動切片。
-4. 一次只改完成當前 AC 必要的範圍，保留既有介面與使用者行為。
-5. 不交付 stub、placeholder、假資料、空殼函式或把核心工作留成 TODO。
-6. 新增或更新能觸及變更行為的測試；執行與風險相稱的測試、lint 或 build。
-7. 改了程式後，必須取得該版本的新驗證輸出才能說完成；舊結果、相鄰測試與「應該會過」都不算。
-8. 檢查 diff、未追蹤檔與 secrets，清除本輪暫存物，不做無關重構。
+1. Read the work order, acceptance criteria, project instructions and related code. Check the branch and working tree. If you are on main, create a branch yourself; it is reversible, so do not stop to ask. Leave uncommitted changes that are not part of this task as they are, and commit only files you changed.
+2. Search for existing functions, packages, platform features and similar tests before writing anything new.
+3. Ask whether this needs a model at all. If the rule can be scripted (rename, grep, format, lint, test, build), leave it to a script, an existing command or CI. Then take the first option that works: do not write it, already exists, standard library, platform feature, installed dependency, a short addition, the smallest working slice.
+4. Change only what the current AC needs. Keep existing interfaces and user-visible behaviour.
+5. Do not deliver stubs, placeholders, fake data, empty functions or core work left as a TODO.
+6. Add or update tests that exercise the changed behaviour. Run tests, lint or a build in proportion to the risk.
+7. After changing code, get new verification output for that version before saying it is done. Old results, neighbouring tests and "it should pass" do not count.
+8. Check the diff, untracked files and secrets. Remove this round's temporary files. Do not refactor unrelated code.
 
-## 輸出要回答的問題
+## Questions the output must answer
 
-- 哪些既有能力被重用，為何仍需要修改？
-- 修改了什麼，如何對應工作單與 AC？
-- 哪些驗證在修改後實際執行，結果是什麼？
-- 有哪些未驗證、風險與刻意不做事項？
+- What existing capability was reused, and why was a change still needed?
+- What changed, and how does it map to the work order and ACs?
+- Which checks were actually run after the change, and what did they show?
+- What is unverified, risky or deliberately not done?
 
-## 驗證
+## Verification
 
-- 每條已完成 AC 都有本次版本的可重跑證據。
-- 搜尋結果與 diff 顯示沒有平行重造既有能力。
-- 交付物可運作，沒有 stub、placeholder 或核心 TODO。
-- diff 只包含必要變更，沒有 secrets 與無關檔案。
+- Every completed AC has rerunnable evidence from this version.
+- The search results and diff show no parallel reinvention of something that exists.
+- The deliverable works, with no stub, placeholder or core TODO.
+- The diff contains only necessary changes, no secrets and no unrelated files.
 
-## 完整做法
+## Full procedure
 
-五件不得省略的事、刻意簡化的 `DEBT:` 標記、過度工程審查與接縫的判準：讀 [references/minimal-change.md](references/minimal-change.md)。
+For what must never be skipped, `DEBT:` markers, over-engineering review and the test for a seam, read [references/minimal-change.md](references/minimal-change.md).
 
-## 反模式
+## Anti-patterns
 
-- 一開始新增框架、抽象層或依賴。
-- 為讓測試綠燈而刪除或弱化測試。
-- 修改後沿用修改前的測試結果。
-- 把「檔案存在」當成功能可運作的證據。
-- 已經寫成腳本的檢查（lint、test、grep）改成請模型「看一下對不對」，把確定性的關卡換回機率性的。
+- Starting by adding a framework, an abstraction layer or a dependency.
+- Deleting or weakening a test to get a green light.
+- Reusing test results from before the change.
+- Treating "the file exists" as evidence that the feature works.
+- Asking a model to "take a look" at something a script already checks. That swaps a deterministic gate for a probabilistic one.

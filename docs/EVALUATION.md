@@ -1,75 +1,75 @@
-# 驗證紀錄與交付界線
+# Verification record and delivery boundary
 
-本文件保留 v0.1 的歷史結果。v0.2 執行 harness、目標 Agent 與真實任務評測見 [本輪實測](PILOT_RESULTS.md) 和 [執行手冊](EXECUTION.md)。
+This document keeps the historical results of v0.1. For the v0.2 execution harness, goal agent, and real-task evaluation, see the [pilot results](PILOT_RESULTS.md) and the [execution manual](EXECUTION.md).
 
-日期：2026-09-07。本輪交付為本機可執行版本 0.1.0；此文件區分程式測試、原生發現、沙箱探測與尚未驗證的模型推論。
+Date: 2026-09-07. This round delivers the locally runnable version 0.1.0. This document distinguishes program tests, native discovery, sandbox probes, and model inference that has not been verified.
 
-## 環境
+## Environment
 
-- Windows、PowerShell；Python 3.11.15、Node 24.16.0、Codex CLI 0.147.0。
-- 開發分支 `feature/codex-agent-mvp`。來源桌面專案 `main...origin/main` 在最後檢查仍為乾淨，未修改。
-- 使用 Python 標準庫，不安裝新的 runtime dependencies；沒有全域 Codex 設定修改或正式部署。
-- 本輪曾以指定 Sol、Terra、Luna 子 Agent 分工；Sol/Terra 後续工作遇使用量限制，kernel 接手完成與驗證。這不是新安裝專案中完整模型推論驗收的替代證據。
+- Windows, PowerShell; Python 3.11.15, Node 24.16.0, Codex CLI 0.147.0.
+- Development branch `feature/codex-agent-mvp`. The source desktop project was still clean at `main...origin/main` in the final check and was not modified.
+- Uses the Python standard library and installs no new runtime dependencies; no global Codex settings were changed and nothing was formally deployed.
+- In this round, work was once divided among designated Sol, Terra, and Luna subagents. Later Sol/Terra work hit usage limits, and the kernel took over to complete and verify it. This does not substitute for acceptance of full model inference in a newly installed project.
 
-## 已執行結果
+## Results of what was run
 
-| 驗證 | 結果 | 能證明什麼 |
+| Verification | Result | What it proves |
 |---|---|---|
-| `python se.py test` | 46 tests；44 passed、2 skipped | 記憶治理、來源追溯、恢復、路由、MCP、hooks、設定產生與安裝整合 |
-| `python se.py demo` | 5 個檢查全部 true | 候選不召回、receipt 先持久化、下游產物被辨識、舊快照保留撤銷、舊 run 失效 |
-| `python se.py safety-probe` | exit 0、verified true | 拋棄式工作區可寫；vault 讀/寫被拒；`.codex` 修改被拒；外部核對測試檔未改變 |
-| 手冊 5 段 PowerShell 合併執行 | exit 0 | 在暫存狀態目錄完成 propose / activate / recall / snapshot / revoke / restore / release |
-| 真正暫存 Git 專案安裝測試 | passed | CLI 可執行、技能相對連結存在、子目錄可呼叫已安裝 hook、重複安裝不重寫 |
-| MCP subprocess stdio | passed | UTF-8 中文資料、initialize/tools/list/tools/call、通知不回應、operator 方法拒絕 |
-| 原生 `skills/list` | 3 個 se skills 被發現且 enabled | Codex 可發現技能；不代表模型已選用它 |
-| 原生 `hooks/list` | 2 個專案 hooks 被發現；untrusted | 文件被解析；Codex 信任閘門仍未解除，不能聲稱 hook 已在模型工作中執行 |
-| 原生 `model/list` | Sol/Terra/Luna 的設定等級支援；無 Astra | 不自動猜 alias；Astra 完整推論尚未驗證 |
+| `python se.py test` | 46 tests; 44 passed, 2 skipped | Memory governance, source tracing, recovery, routing, MCP, hooks, configuration generation, and installation integration |
+| `python se.py demo` | All 5 checks true | Candidates are not recalled, receipts are persisted first, downstream artifacts are identified, old snapshots keep revocations, old runs are invalidated |
+| `python se.py safety-probe` | exit 0, verified true | The disposable workspace is writable; vault reads/writes are denied; changes to `.codex` are denied; an external check confirmed the test files did not change |
+| Combined run of the runbook's 5 PowerShell sections | exit 0 | propose / activate / recall / snapshot / revoke / restore / release completed in a temporary state directory |
+| Installation test in a real temporary Git project | passed | The CLI runs, relative skill links exist, the installed hook can be called from a subdirectory, and repeated installation does not rewrite files |
+| MCP subprocess stdio | passed | UTF-8 Chinese data, initialize/tools/list/tools/call, no response to notifications, operator methods denied |
+| Native `skills/list` | 3 se skills discovered and enabled | Codex can discover the skills; it does not mean the model has chosen to use them |
+| Native `hooks/list` | 2 project hooks discovered; untrusted | The file was parsed; the Codex trust gate is still not cleared, so it cannot be claimed that the hooks ran during model work |
+| Native `model/list` | The configured levels are supported for Sol/Terra/Luna; no Astra | No alias is guessed automatically; full Astra inference has not been verified |
 
-兩個 skipped 測試需要建立真正 symlink，Windows 回 WinError 1314。已另外測試大小寫路徑衝突、越界字串、檔案作父目錄、mocked reparse ancestor 與 rollback 路徑重新驗證；這些不等於真實 junction/symlink 攻擊測試已通過。
+The two skipped tests need to create a real symlink, and Windows returned WinError 1314. Case-insensitive path conflicts, out-of-bounds strings, a file used as a parent directory, a mocked reparse ancestor, and re-verification of rollback paths were tested separately; these are not equivalent to passing real junction/symlink attack tests.
 
-`doctor --live` 的 `ok:false` / exit 3 是預期的當前可用性報告。`readiness` 分角色回報，`live_verified` 只指必要發現條件，`inference_verified` 保持 false。目前不把模型清單、TOML 存在或 mocked 測試當成推論成功。
+`ok:false` / exit 3 from `doctor --live` is an expected report of current availability. `readiness` is reported per role, `live_verified` refers only to the necessary discovery conditions, and `inference_verified` stays false. At present, a model list, the existence of a TOML file, or mocked tests are not treated as successful inference.
 
-## 重要回歸案例
+## Important regression cases
 
-- 未核准候選、過期內容、其他 scope 都不能被當有效記憶召回。
-- 候選修訂不能提前取代已核准版本；核准後更新 epoch。
-- 注入 SQLite receipt 寫入故障後，沒有記憶內容回傳，也沒有半筆 receipt。
-- 並發 recall/revoke 由 SQLite 交易排序；撤銷後不接受下一個舊 run 召回。
-- source → memory → run → artifact → run → derived memory / effect 的記錄依賴可被追溯；僅觀察来源列為 exposed。
-- 內容 hash 不符時停止召回，仍允許操作者隔離該修訂。
-- 恢復可在 frozen scope 執行，保留 revoked memory、revoked policy、下游隔離與其他 open incidents。
-- 快照重新計算 payload hash 也不能冒充原 store 註冊檢查點；跨 store 匯入與過期 restore plan 被拒。
-- 已撤銷來源的衍生候選不能透過重新核准繞過來源檢查；獨立查證為誤報的原始 quarantined 記憶可以由操作者以新證據重驗。永久 revoked 不可以。
-- 外部 effect 只有計畫/狀態/證據紀錄，沒有偽造「已執行」。compensated 需要操作者及已 applied 的對應補償 effect。
-- 安裝遇任一檔案衝突整批停止；沒有覆蓋使用者 AGENTS/config 的模式。
+- Unapproved candidates, expired content, and other scopes cannot be recalled as valid memory.
+- A candidate revision cannot replace an approved version early; the epoch is updated after approval.
+- After injecting a SQLite receipt write failure, no memory content is returned and no partial receipt remains.
+- Concurrent recall/revoke is ordered by SQLite transactions; after revocation, the next recall from an old run is not accepted.
+- Recorded dependencies of source → memory → run → artifact → run → derived memory / effect can be traced; sources that were only observed are listed as exposed.
+- Recall stops when a content hash does not match, and the operator can still quarantine that revision.
+- Recovery can run while the scope is frozen, and keeps revoked memory, revoked policy, downstream quarantine, and other open incidents.
+- Recomputing a snapshot's payload hash cannot impersonate a checkpoint registered by the original store; cross-store import and an expired restore plan are refused.
+- A derived candidate of a revoked source cannot bypass the source check through re-approval; original quarantined memory that is independently confirmed as a false positive can be re-verified by the operator with new evidence. Permanently revoked memory cannot.
+- An external effect has only plan / status / evidence records and does not fake "executed". compensated requires the operator and a corresponding compensating effect that is already applied.
+- If any file conflicts during installation, the whole batch stops; there is no mode that overwrites the user's AGENTS/config.
 
-## 本輪修正與教訓
+## Fixes and lessons of this round
 
-1. 原候選修訂建立流程會提前 supersede active；改在 operator 核准後才切换。
-2. 原恢復程式要求先解除隔離；改為隔離內恢復，並維持多事件凍結，避免恢復窗口繼續工作。
-3. 原下游隔離只改狀態；補安全事件，讓狀態與撤銷/隔離重播一致。
-4. 快照不是模型上下文，也不是完整備份；綁原 store 與保留的安全日誌，拒絕不完整災難重建。
-5. 原宿主診斷假設 skills/hooks response 是扁平陣列；實測為每 cwd 下巢狀資料，已修正並補回歸。
-6. Hook 的 cwd 可能在子目錄；改用 Git root + runpy launcher，且以安裝後實際 shell 驗證。
-7. 規劃器輸出保留原始寫入路徑、目標與驗收條件；另用解析後路徑判斷衝突，避免規劃時丟失 worker 所需資訊。
+1. The original flow for creating a candidate revision superseded active too early; it now switches only after operator approval.
+2. The original recovery program required releasing the quarantine first; it now recovers within quarantine and keeps the freeze across multiple incidents, so that work does not continue during the recovery window.
+3. The original downstream quarantine only changed the state; safety events were added so that state and revocation/quarantine replay are consistent.
+4. A snapshot is neither model context nor a full backup; it is bound to the original store and the retained safety log, and an incomplete disaster rebuild is refused.
+5. The original host diagnostics assumed that the skills/hooks response was a flat array; real testing showed nested data per cwd, which was fixed with a regression test.
+6. A hook's cwd may be a subdirectory; it now uses the Git root plus a runpy launcher and was verified with the actual shell after installation.
+7. The planner output keeps the original write paths, goal, and acceptance criteria, and uses separately resolved paths to detect conflicts, so that planning does not lose information the worker needs.
 
-## 還不能宣稱的能力
+## Capabilities that still cannot be claimed
 
-- 不能偵測所有語意 prompt injection，也不能保證「模型認知已清洗」。記憶仍是資料，來源與獨立查核不可省略。
-- 不可從本次沙箱 canary 推導所有 MCP/連接器/瀏覽器/核准執行都受同一權限限制。當前工作任務也沒有被自動切換為受保護模式。
-- Worker 與 broker 在同一 OS 身分且可直接修改 DB/程式時，Python role 不是安全邊界。生成的配置需要在新的受限任務實際驗收。
-- 沒有網路拒絕的端到端測試、跨 OS 身分部署、完整 DB 損毀恢復、語意檢索品質基準或大型負載測試。
-- 沒有查詢或修改歷史 Codex 對話、全域記憶、使用者既有外部系統。工具不清空聊天，也不自動回收已送出的資料。
-- 完整 Astra kernel 與原生多模型工作流仍需要模型在主機可用、額度足夠，以及該新任務的實際驗收。
+- It cannot detect every semantic prompt injection, and it cannot guarantee that "the model's cognition has been cleaned". Memory is still data, and sources and independent checks cannot be omitted.
+- This sandbox canary does not show that all MCP/connector/browser/approved execution is subject to the same permission limits. The current work task was also not switched to protected mode automatically.
+- When the worker and broker share an OS identity and can directly modify the DB or program, the Python role is not a security boundary. The generated configuration needs actual acceptance in a new restricted task.
+- There is no end-to-end test of network denial, no deployment across OS identities, no recovery of a fully damaged DB, no semantic retrieval quality benchmark, and no large load test.
+- Past Codex conversations, global memory, and the user's existing external systems were not queried or modified. The tool does not clear chats and does not automatically recall data that was already sent.
+- A complete Astra kernel and native multi-model workflow still need the model to be available on the host, enough quota, and actual acceptance of that new task.
 
-## 重現
+## Reproducing
 
-從來源根目錄執行 `python se.py test`；不需 API key 或私有測試資料。失敗時先查看測試名稱與錯誤，再定位 `tests/test_memory.py`、`test_integration.py`、`test_routing.py`、`test_runtime_hooks.py` 或 `test_install.py`。
+Run `python se.py test` from the source root; no API key or private test data is needed. On failure, first look at the test name and error, then locate `tests/test_memory.py`, `test_integration.py`, `test_routing.py`, `test_runtime_hooks.py`, or `test_install.py`.
 
-能力與隔離檢查分別執行 `python se.py doctor --live` 和 `python se.py safety-probe`。模型清單、權限與信任狀態可能隨主機更新，請保留每次驗證的日期，不能把本紀錄當成永久保證。
+Run `python se.py doctor --live` and `python se.py safety-probe` for the capability and isolation checks respectively. The model list, permissions, and trust state may change with host updates; keep the date of each verification and do not treat this record as a permanent guarantee.
 
-## 回復與後續
+## Rollback and follow-up
 
-本專案為獨立新增版本，可使用本地 Git 檢查點比對程式；未修改原始桌面版本。資料治理恢復走操作手冊，不以 Git reset 或舊 SQLite 主檔直接覆蓋安全日誌。
+This project is an independent new version, and local Git checkpoints can be used to compare the program; the original desktop version was not modified. Data governance recovery follows the runbook; do not overwrite the safety log directly with a Git reset or an old SQLite main file.
 
-下一輪按順序完成：Astra 可用主機上的多模型推論驗收 → 實際 worker 的 MCP/權限整合 → 真正外部工具的結果與補償接入 → 依返工率與召回品質調整模型路由與檢索。
+The next round, in order: acceptance of multi-model inference on a host where Astra is available → integration of MCP/permissions for actual workers → connecting results and compensation for real external tools → adjusting model routing and retrieval by rework rate and recall quality.

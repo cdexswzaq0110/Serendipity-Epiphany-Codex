@@ -1,36 +1,36 @@
-# Code Smell 基線
+# Code Smell Baseline
 
-Standards 軸永遠附帶這份基線，**即使 repo 什麼規範都沒寫**。這是重構文獻裡的經典壞味道清單，加上三條我自己在實務上反覆撞到的。
+The Standards axis always includes this baseline, **even if the repo has no written standards**. It is the classic list from the refactoring literature, plus three smells met repeatedly in practice.
 
-兩條約束綁住它：
+Three constraints apply:
 
-1. **Repo 的明文規範永遠優先。** repo 認可的做法，即使基線會標記，也壓下去不報。
-2. **永遠是判斷題**，不是硬性違規。措辭用「可能的 Feature Envy」，不用「違反」。
-3. **工具已強制的一律跳過**（formatter、linter、type checker 抓得到的不要重複報）。
+1. **The repo's written standards always win.** If the repo accepts a practice, do not report it even when the baseline would.
+2. **It is always a judgement call,** never a hard violation. Write "possible Feature Envy", not "violates".
+3. **Skip anything tools already enforce.** Do not repeat what the formatter, linter or type checker catches.
 
-每條讀法：**是什麼 → 怎麼修**。拿它比對 diff，不是比對整個 codebase。
+Read each row as **what it is, then how to fix it**. Compare it with the diff, not the whole codebase.
 
-| Smell | 是什麼 | 怎麼修 |
+| Smell | What it is | Fix |
 |---|---|---|
-| **Mysterious Name** | 函式、變數或型別的名字沒有透露它做什麼、裝什麼 | 改名；取不出誠實的名字，代表設計本身還糊 |
-| **Duplicated Code** | 同一個邏輯形狀出現在這次變更的多個 hunk 或檔案 | 抽出共用形狀，兩邊都呼叫它 |
-| **Feature Envy** | 一個方法伸進別的物件的資料，比用自己的還多 | 把方法搬到它羨慕的那份資料上 |
-| **Data Clumps** | 同樣幾個欄位或參數老是一起旅行（一個型別想被生出來） | 把它們包成一個型別，傳那個 |
-| **Primitive Obsession** | 用 primitive 或字串代替一個該有自己型別的領域概念 | 給那個概念一個自己的小型別 |
-| **Repeated Switches** | 對同一個型別的 `switch`／`if` 串在變更裡重複出現 | 換成多型，或一個兩邊共用的 map |
-| **Shotgun Surgery** | 一個邏輯改動逼你在 diff 裡動很多檔案 | 把一起改的東西收進同一個模組 |
-| **Divergent Change** | 一個檔案或模組因為好幾個不相干的理由被改 | 拆開，讓每個模組只因一個理由而變 |
-| **Speculative Generality** | 為了規格沒要求的需要而加的抽象、參數或 hook | 刪掉；內聯回去直到真的有需求 |
-| **Message Chains** | 長長的 `a.b().c().d()`，呼叫端不該依賴這條路徑 | 把這段走訪藏到第一個物件的一個方法後面 |
-| **Middle Man** | 一個 class 或函式大部分只是在轉發 | 砍掉，直接呼叫真正的目標 |
-| **Refused Bequest** | 子類別或實作者忽略、覆寫掉它繼承來的大部分東西 | 拿掉繼承，改用組合 |
+| **Mysterious Name** | A function, variable or type whose name does not reveal what it does or holds | Rename it. If no honest name comes to mind, the design itself is still unclear |
+| **Duplicated Code** | The same logic appears in several hunks or files of this change | Extract the shared part and call it from both |
+| **Feature Envy** | A method uses another object's data more than its own | Move the method to the data it envies |
+| **Data Clumps** | The same few fields or parameters always travel together | Wrap them in a type and pass that |
+| **Primitive Obsession** | A primitive or string stands in for a domain concept that deserves a type | Give the concept its own small type |
+| **Repeated Switches** | The same `switch` or `if` chain on one type appears repeatedly | Use polymorphism or one shared map |
+| **Shotgun Surgery** | One logical change forces edits to many files | Gather what changes together into one module |
+| **Divergent Change** | One file or module changes for several unrelated reasons | Split it so each module has one reason to change |
+| **Speculative Generality** | An abstraction, parameter or hook added for a need the spec does not mention | Delete it. Inline until a real need appears |
+| **Message Chains** | A long `a.b().c().d()` path the caller should not depend on | Hide the walk behind one method on the first object |
+| **Middle Man** | A class or function that mostly forwards | Remove it and call the real target |
+| **Refused Bequest** | A subclass or implementer ignores or overrides most of what it inherits | Drop the inheritance and use composition |
 
-## 額外三條（本專案新增，來自實務）
+## Three more from practice
 
-| Smell | 是什麼 | 怎麼修 |
+| Smell | What it is | Fix |
 |---|---|---|
-| **Silent Swallow** | `catch` 之後什麼都不做，或只 log 一行然後繼續 | 明確處理，或往上拋。吞掉的錯誤會在遠處以別的樣子爆炸 |
-| **Phantom Config** | 加了設定項但只有一個值被用過，也沒有第二個呼叫端 | 內聯成常數，等第二個真實需求出現再開 |
-| **Test That Cannot Fail** | 測試斷言的是 mock 的回傳值，或斷言恆真 | 讓它對照真實行為；一個不會紅的測試比沒有測試更糟 |
+| **Silent Swallow** | A `catch` that does nothing, or logs one line and carries on | Handle it explicitly or let it propagate. A swallowed error explodes later, somewhere else, looking like something else |
+| **Phantom Config** | A setting with only one value ever used and no second caller | Inline it as a constant until a second real need appears |
+| **Test That Cannot Fail** | A test that asserts a mock's return value, or something always true | Compare it with real behaviour. A test that cannot go red is worse than no test |
 
-最後一條特別重要：Standards 軸要檢查的不只是「有沒有測試」，是**測試是否真的能抓到錯誤行為**。
+The last one matters most. The Standards axis asks not only whether tests exist but **whether they can catch wrong behaviour**.

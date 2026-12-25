@@ -1,44 +1,44 @@
 ---
 name: se-quality-review
-description: 在規格全數通過後獨立檢查工程品質，為每個發現標示高、中、低嚴重度、位置與理由；在品質審查階段使用。
+description: Reviews engineering quality independently after the spec review has fully passed, giving every finding a high, medium or low severity, a location and a reason. Use at the quality review stage.
 ---
 
-# 品質審查
+# Quality Review
 
-## 何時用／何時不用
+## When to use it, and when not
 
-只在規格審查全部 pass 後使用，回答「做得好不好、是否安全維護」。若任何 AC fail 或 cannot_verify，先停止；不要重新審規格或直接修正程式。
+Use it only after every AC in the spec review is `pass`. It asks whether the work is done well and is safe to maintain. If any AC is `fail` or `cannot_verify`, stop. Do not repeat the spec review or fix the code directly.
 
-## 步驟
+## Steps
 
-1. 取得待審產物、diff 摘要、指紋、驗證結果與品質準則；不要參照規格審查者的文字。
-2. 讀變更與必要上下文，檢查正確性風險、安全、資料完整性、相容性、錯誤處理、效能與可維護性。
-3. 使用 `references/smell-baseline.md` 校準常見 smell，但只回報能指向具體位置與後果者。
-4. 每個發現標示嚴重度：高＝可能造成錯誤、安全事故或不可安全交付；中＝明顯維護或可靠性風險；低＝有限影響的改善。
-5. 每個發現包含位置、理由、觸發條件與最小改進方向；證據不足就降低確定性或不報。
-6. 明確說明是否有高嚴重度發現；沒有發現不等於證明完美。
+1. Get the deliverable, a diff summary, its fingerprint (commit or hash), verification results and the quality criteria. Do not consult the spec reviewer's text.
+2. Read the change and the context it needs. Check correctness risks, security, data integrity, compatibility, error handling, performance and maintainability.
+3. Use `references/smell-baseline.md` to calibrate common smells, but report only those with a specific location and consequence.
+4. Give each finding a severity. High: may cause errors, a security incident or an unsafe delivery. Medium: a clear maintenance or reliability risk. Low: an improvement with limited impact.
+5. Each finding has a location, reason, trigger condition and smallest direction for improvement. If the evidence is thin, lower the certainty or leave it out.
+6. State clearly whether there are high-severity findings. No findings does not prove perfection.
 
-## 輸出要回答的問題
+## Questions the output must answer
 
-- 有哪些高／中／低嚴重度發現？
-- 每個發現的位置、理由與實際後果是什麼？
-- 在什麼條件下會觸發，最小改進方向為何？
-- 是否存在阻止安全交付的高嚴重度問題？
+- What are the high, medium and low findings?
+- Where is each one, why does it matter and what does it actually cause?
+- Under what condition does it trigger, and what is the smallest improvement?
+- Is there a high-severity problem that prevents safe delivery?
 
-## 驗證
+## Verification
 
-- 已確認規格審查全部 pass 才開始。
-- 每個發現都有可導航的位置與具體理由。
-- 嚴重度依後果而非個人風格決定。
-- 沒有把偏好、未證實猜測或規格缺漏包裝成品質 finding。
+- The review started only after every spec verdict was confirmed as pass.
+- Every finding has a navigable location and a specific reason.
+- Severity follows the consequence, not personal style.
+- No preference, unproven guess or spec gap is dressed up as a quality finding.
 
-## 完整做法
+## Full procedure
 
-code smell 基線：讀 [references/smell-baseline.md](references/smell-baseline.md)。finding 格式與彙整流程在 `se-spec-review` 的完整做法裡。
+For the code smell baseline, read [references/smell-baseline.md](references/smell-baseline.md). The detailed finding format and summary procedure are in the `se-spec-review` skill, if installed.
 
-## 反模式
+## Anti-patterns
 
-- 規格未過就花成本做品質審查。
-- 只列「可讀性不好」而無位置與後果。
-- 把所有問題標高，或只挑格式與命名。
-- 一邊審查一邊修改，使證據版本失效。
+- Spending effort on quality before the spec has passed.
+- Writing "poor readability" with no location or consequence.
+- Marking everything high, or picking only at formatting and naming.
+- Fixing while reviewing, which invalidates the evidence version.

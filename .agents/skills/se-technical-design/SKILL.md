@@ -1,46 +1,46 @@
 ---
 name: se-technical-design
-description: 將產品契約轉成架構、元件與 API、資料模型、取捨、回滾與 ADR；在實作拆分前或結構性變更前使用。
+description: Turns a product contract into architecture, components, APIs, a data model, trade-offs, a rollback plan and ADRs. Use before breaking work down, or before a structural change.
 ---
 
-# 技術設計
+# Technical Design
 
-## 何時用／何時不用
+## When to use it, and when not
 
-用於多元件、資料模型、外部整合或高回滾成本的變更。小型局部修正且接縫已知時不用；產品契約不清楚時先回上游，不替產品決定需求。
+Use it for changes with several components, a data model, external integrations or an expensive rollback. Skip it for a small local fix whose seam is known. If the product contract is unclear, go back upstream; do not decide requirements on the product's behalf.
 
-## 步驟
+## Steps
 
-1. 讀產品契約與現況，盤點既有元件、限制、流量、資料與部署邊界。
-2. 估算量級並找第一個瓶頸；沒有量級時明示假設，不假裝精確。
-3. 定義元件責任、資料流、同步／非同步邊界與失敗傳播。
-4. 定義 API 契約、資料模型、不變量、生命週期、遷移與相容策略。
-5. 比較至少兩個實際可行方案；記錄取捨、採用理由與未採用原因。
-6. 設計錯誤處理、可觀測性、安全、容量、回滾與降級路徑。
-7. 將重要且長期有效的決策寫成 ADR，並切出可獨立驗證的垂直切片。
-8. 深入檢查資料層、韌性與估算時，讀 `references/` 內對應文件。
+1. Read the product contract and the current system. Take stock of components, constraints, traffic, data and deployment boundaries.
+2. Estimate the scale and find the first bottleneck. Without numbers, state your assumptions; do not fake precision.
+3. Define component responsibilities, data flow, synchronous and asynchronous boundaries, and how failures spread.
+4. Define the API contract, data model, invariants, lifecycle, migration and compatibility strategy.
+5. Compare at least two workable options. Record the trade-offs, why one was chosen and why the others were not.
+6. Design error handling, observability, security, capacity, rollback and degraded modes.
+7. Record important, long-lived decisions as ADRs, and cut vertical slices that can be verified independently.
+8. For depth, read the matching file: [estimation](references/estimation-tables.md), [entities, API and high-level design](references/stages-3-5.md), [deep dives](references/deep-dive-patterns.md), [data layer](references/data-layer.md), [resilience](references/resilience-checklist.md), [document template](references/deliverable-template.md).
 
-## 輸出要回答的問題
+## Questions the output must answer
 
-- 架構與元件邊界是什麼，資料如何流動？
-- API、資料模型與不變量如何定義？
-- 容量假設與第一個瓶頸是什麼？
-- 選了什麼、放棄什麼，代價為何？
-- 如何遷移、相容、觀測、降級與回滾？
-- 哪些決策需要 ADR，實作接縫在哪？
+- What are the architecture and component boundaries, and how does data flow?
+- How are the API, data model and invariants defined?
+- What are the capacity assumptions and the first bottleneck?
+- What was chosen, what was given up and what does it cost?
+- How is it migrated, kept compatible, observed, degraded and rolled back?
+- Which decisions need an ADR, and where are the implementation seams?
 
-## 驗證
+## Verification
 
-- 每個驗收條件都能追到元件或介面。
-- 估算單位與假設一致，瓶頸有計算或既有量測依據。
-- 資料不變量有資料庫、程式或流程中的明確保護者。
-- 回滾不是「還原程式碼」一句話，而包含資料與外部契約。
-- 每一片穿過所有需要的層、自己帶測試、能單獨驗證；第一片就做出能跑、能測的最小版本。
+- Every acceptance criterion traces to a component or interface.
+- Units and assumptions agree, and the bottleneck rests on a calculation or an existing measurement.
+- Every data invariant has a named protector in the database, code or process.
+- Rollback covers data and external contracts, not just "revert the code".
+- Every slice goes through all the layers it needs, carries its own tests and can be verified alone. The first slice is the smallest version that runs and can be tested.
 
-## 反模式
+## Anti-patterns
 
-- 畫圖很多但沒有責任與介面。
-- 未量測就為假想規模導入重型架構。
-- 只寫理想流程，不寫失敗與回滾。
-- 用 ADR 記錄每個小決定，或完全不記不可逆決策。
-- 照分層切片（載入器、檢索、API，最後才補測試），或有一片只寫測試：前面幾片都無法單獨驗證。
+- Many diagrams, but no responsibilities or interfaces.
+- Adopting heavy architecture for an imagined scale nobody measured.
+- Describing only the ideal flow, not failure or rollback.
+- Writing an ADR for every small choice, or none for irreversible ones.
+- Slicing by layer (loader, retrieval, API, tests last) or making a tests-only slice, so the early slices cannot be verified alone.

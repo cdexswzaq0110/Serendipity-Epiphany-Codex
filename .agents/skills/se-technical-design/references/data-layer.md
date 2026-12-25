@@ -1,45 +1,65 @@
-# Stage 7：資料層決策
+# Stage 7: Data Layer
 
-四個問題**必須全部回答**。走到 Stage 7 才讀這一份。
+Answer all four questions.
 
----
+## 1. Where is it stored?
 
-### ① 存哪裡
+For each kind of data: transactional or analytical? What shape? How is it read?
 
-對每一類資料問：OLTP 還是 OLAP？資料形狀？存取模式？
-
-| 資料 | 存在哪 | 為什麼 | Access pattern |
+| Data | Store | Why | Access pattern |
 |---|---|---|---|
 
-### ② 怎麼分
+Default to one relational database until an access pattern rules it out.
 
-**先問：真的需要 shard 嗎？** 資料量 < 幾 TB、QPS 幾千 → 先調 index／cache／read replica。逼近 ~50TiB、寫入 > 10k TPS、未快取讀取要求 < 5ms、需跨區佈署 → 才考慮。
+## 2. How is it split?
 
-Shard key 三條件 + 一個額外檢查：高基數 · 分布均勻 · 對齊查詢模式 · **強一致性操作能不能留在單 shard**（最重要）。
+**First ask whether it needs splitting at all.** Up to a few terabytes and a few thousand transactions per second, tune indexes, caching, replicas and table partitioning first.
 
-⚠️ 不同資料模型可以有不同 shard key。
+Consider sharding when tuning is exhausted and one of these holds: the data no longer fits comfortably on one node, sustained writes exceed what one primary can take (benchmark it; often around 10k transactions per second), or data must live in several regions.
 
-### ③ 怎麼複製
+A shard key needs:
 
-讀多寫少 → Single-Leader + read replica。多 DC 寫入／協作編輯 → Multi-Leader + 衝突解決。高可用寫入、可接受最終一致 → Leaderless quorum。
+- many distinct values
+- even distribution
+- alignment with the main query
+- **operations that need strong consistency stay inside one shard.** This is the most important one
 
-金融／庫存 → 半同步。一般 → 非同步 + 處理 replication lag 三問題。
+Different kinds of data can use different shard keys.
 
-**必答：Read-After-Write 怎麼處理？** 自己的資料讀 primary／追蹤 LSN／短暫讀 primary 視窗。
+If you decide not to shard, say so and write the trigger that would reopen the question.
 
-### ④ 怎麼一致
+## 3. How is it replicated?
 
-**把系統拆成 path，逐一決定**——這是七條鐵律第 3 條的落地：
+| Situation | Choice | Watch out for |
+|---|---|---|
+| Most systems, more reads than writes | Single leader with read replicas | Replication lag |
+| Writes in several regions, collaborative editing | Multi-leader | Conflict resolution |
+| Writes must stay available, eventual consistency is fine | Leaderless with quorums | Stale reads, repair |
 
-| Path | 讀到舊資料的後果 | 選擇 | 保護機制 |
+Money and stock: use synchronous or semi-synchronous replication to at least one standby, so that failover does not lose confirmed writes. Elsewhere asynchronous is usually fine.
+
+**Always answer: how does a user see their own write?** Read their own data from the primary, track the replication position, or read from the primary for a short period after a write. With no read replicas, say that the question does not arise.
+
+## 4. How consistent is each path?
+
+Decide path by path. Never apply one guarantee to the whole system.
+
+| Path | Effect of stale data | Guarantee | Protection |
 |---|---|---|---|
-| Booking | 超賣、不可逆 | CP | transaction + unique constraint |
-| Browse | 短暫看到舊價格 | AP | cache + 短 TTL |
-| Search | 剛下架的還看得到 | AP | 但 booking 前回 source of truth 驗證 |
+| Book | Oversold, hard to undo | Strong | Transaction and unique constraint |
+| Browse | Old price shown briefly | Eventual | Cache with short expiry |
+| Search | A removed item still appears | Eventual | Check the source of truth again before booking |
 
-跨服務時：❌ 不要硬套 2PC ✅ Transactional Outbox + Saga + Idempotency。
+Across services, avoid distributed two-phase commit by default. Use a transactional outbox, compensating steps (saga) and idempotent consumers.
 
-**產出必含 Invariant → 保護機制對照表。**
+## Required output: invariants to protections
 
----
+One row for every invariant from Stage 3.
 
+| Invariant | Protection | What the loser of a race sees |
+|---|---|---|
+| One confirmed booking per home and date | Unique index on `(home_id, date)` where status is confirmed | `409 Conflict` with alternative dates |
+
+"Checked in application code" is not a protection. Two requests can pass the check at the same moment.
+
+Test each protection against the entity's real shape. A unique index on a start time does not stop two bookings of different lengths from overlapping. That needs an exclusion constraint, fixed time slots or a lock on the parent row.

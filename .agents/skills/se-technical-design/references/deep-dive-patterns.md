@@ -1,31 +1,64 @@
-# Deep Dive 模式庫
+# Stage 6: Deep Dive Patterns
 
-挑好 2–3 個瓶頸之後，查這裡找對應的模式與可直接套的組合。
+Choose the bottleneck first, then look here for the pattern. Do not choose a pattern because it is listed.
 
----
+## Symptom to pattern
 
-### 症狀 → 模式對照
-
-| 症狀 | 套用模式 |
+| Symptom | Pattern |
 |---|---|
-| 同樣的答案被問太多次 | Scaling Reads：index → query shape → denormalize → replica → cache → CDN |
-| 太多狀態變更、每種需要的保證不同 | Scaling Writes：把寫入分四類走不同管線 |
-| 一個請求無法在 HTTP timeout 內完成 | Long Running Tasks：Job/JobRun + Watcher + Queue + Worker |
-| bytes 很大但查詢的是 metadata | Large Blobs：拆五條路徑 + presigned URL + multipart |
-| 資料變了 client 要很快知道 | Real-time Updates：兩個 hop |
-| 需要相關性排序而非精確比對 | Search：CDC indexing pipeline + BM25 + boosting |
-| 從原始事件提取洞察 | Data Pipeline：batch vs stream + CDC / fan-out / enrichment |
-| LLM 需要權威／即時／專有知識 | RAG：ingestion → hybrid retrieval → rerank → grounded generation |
-| 多人搶同一個有限資源 | Contention：atomic update → row lock → OCC → 預留機制 |
-| 流量超過系統上限 | Overload Protection：六層防護 |
-| 外部依賴不穩定 | Reliable Delivery：timeout → retry → idempotency → backoff+jitter → failover → fallback |
+| The same answer is requested over and over | **Scale reads,** in this order: index, query shape, denormalize, replica, cache, CDN |
+| Many state changes that need different guarantees | **Scale writes:** sort them into the four classes below and give each its own path |
+| Work does not fit in one HTTP request | **Long-running tasks:** job record, queue, workers, and a watcher that recovers stuck jobs |
+| Large files, but queries only need metadata | **Blobs:** metadata in the database, bytes in object storage, presigned URLs, multipart upload |
+| Clients must learn of changes quickly | **Real-time updates.** Two separate hops: source to server (pub/sub) and server to client (polling, SSE, WebSocket) |
+| Ranking by relevance, not exact match | **Search:** change capture into a search index, relevance ranking, boosting |
+| Insight from raw events | **Data pipeline:** batch or stream, enrichment, pre-aggregated tables |
+| An LLM needs authoritative or private knowledge | **Retrieval:** ingestion, hybrid retrieval, reranking, answers that cite sources |
+| Many users want one limited resource | **Contention,** simplest first: conditional update, row lock, optimistic concurrency, reservation with expiry |
+| Traffic exceeds the limit | **Overload protection:** see the overload section of `resilience-checklist.md` |
+| An external dependency is unreliable | **Reliable delivery:** timeout, retry, idempotency, backoff with jitter, failover, fallback. First settle the question below: at least once or at most once? |
+| A reply arrives after the state has moved on | **Late success:** see below |
 
+### Four classes of write
 
-### 三組可直接套的組合
+| Class | Example | Path |
+|---|---|---|
+| Must be correct now | Payment, seat booking | Synchronous transaction, as short as possible |
+| Must not be lost, may be late | Confirmation email, invoice | Saved in the same transaction (outbox), then a queue |
+| High volume, some loss acceptable | Views, clicks, telemetry | Buffered and batched |
+| Derived from other data | Counters, search index, feeds | Rebuilt asynchronously from the source of truth |
 
-| 系統類型 | 三個 Deep Dive |
-|---|---|
-| **A 讀多** | ① read path 怎麼快（index → cache → CDN + hot key）② cache 一致性（TTL + invalidation + versioned key）③ 怎麼擴展（stateless + replica + 何時才 shard） |
-| **B 資源競爭** | ① 怎麼避免 double booking（邏輯可用性／atomic update／unique constraint）② 並發時的使用者體驗（預留機制把競爭窗口從分鐘縮到毫秒）③ 尖峰不丟請求（queue + backpressure） |
-| **C 高吞吐事件** | ① 怎麼承受寫入（分四類 + partition key + hot partition）② 怎麼快速聚合（OLAP + batch vs stream + materialized view）③ 怎麼不重不漏（at-least-once + 冪等 + 去重表） |
+### At least once or at most once?
 
+After a timeout you do not know whether the other side acted. Decide what is worse, a duplicate or a miss, **before** choosing a retry policy:
+
+| Worse outcome | Policy | What it costs |
+|---|---|---|
+| **A miss** (an order never reaches the warehouse) | Retry until confirmed; the receiver deduplicates by key | Duplicates, unless the receiver is idempotent |
+| **A duplicate** (paying twice, sending the same reminder twice) | Save the attempt before calling. After an unclear result, **do not resend**. Look up the status, or hand it to a person | Some misses, which someone must be able to see |
+
+If the provider accepts an idempotency key or offers a status lookup, use it. Then a retry is safe and most of the trade-off disappears. If it offers neither, no design gives exactly once; say so plainly.
+
+### Late success
+
+A payment is confirmed after its reservation expired. Choose one and write it into the state machine:
+
+- **Authorize first, capture later.** Capture only if the reservation is still valid, otherwise release the authorization. Preferred when the provider supports it.
+- **Try to reserve again.** If the item is still free, complete the order. If not, refund automatically.
+- **Make the reservation outlast the payment window,** including the provider's longest delay, and keep the refund path as a fallback.
+
+## Ready-made sets
+
+Use these as a starting point when the system clearly fits one type. Drop any item your estimates do not justify.
+
+| Type | Deep dive 1 | Deep dive 2 | Deep dive 3 |
+|---|---|---|---|
+| **Read-heavy** | Fast read path: index, cache, CDN, hot keys | Cache correctness: expiry, invalidation, versioned keys | Growth: stateless servers, replicas, when sharding becomes necessary |
+| **Resource competition** | Preventing double booking: conditional update, unique or exclusion constraint | User experience under contention: a reservation with expiry, so the lock is held for milliseconds while the user takes minutes | Surviving the opening spike: a waiting room (sizing in `estimation-tables.md`), queue, backpressure |
+| **High-volume events** | Absorbing writes: write classes, partition key, hot partitions | Fast aggregation: columnar store, batch or stream, materialized views | No loss, no double counting: at-least-once delivery, idempotent consumers, deduplication |
+
+## What makes a deep dive convincing
+
+- The problem includes a timeline: "At t=0 both requests read `available`. At t=8 ms both write `booked`."
+- The rejected option fails for a reason specific to this system, such as "holding a row lock while the user pays keeps it for up to 5 minutes".
+- The verification step names a metric, a threshold and what to do when it is crossed.

@@ -1,70 +1,70 @@
-# 執行工具與目標 Agent
+# Execution tools and the goal agent
 
-需要 Python 3.11+、Git、已登入且模型可用的 Codex CLI。全部 Python 程式只使用標準庫。`run`、`agent`、`benchmark` 會使用 Codex 帳號用量；`plan`、`test`、`report` 不會呼叫模型。
+Requires Python 3.11+, Git, and a Codex CLI that is signed in with models available. All Python code uses only the standard library. `run`, `agent`, and `benchmark` consume Codex account usage; `plan`, `test`, and `report` do not call a model.
 
-## 兩個入口
+## Two entry points
 
-- **Harness：`run`** 接受已拆好的 task manifest，執行依賴排程、真實派工、範圍檢查、固定驗收、最多三次嘗試、串行整合與整合後驗收。
-- **Agent：`agent`** 接受目標、授權範圍與固定驗收。Kernel 實際讀取工作樹並由模型決定 `dispatch / done / blocked`；工具執行結果成為下一輪觀察。`done` 仍要通過外部驗證。它是建立在 harness 上的模型決策迴圈，不是把固定腳本重新命名為 Agent。
+- **Harness: `run`** accepts a task manifest that is already broken down, and performs dependency scheduling, real dispatch, scope checks, fixed acceptance, up to three attempts, serial integration, and acceptance after integration.
+- **Agent: `agent`** accepts a goal, an authorized scope, and fixed acceptance. The kernel actually reads the working tree, and the model decides `dispatch / done / blocked`; tool results become the next round's observations. `done` must still pass external verification. It is a model decision loop built on the harness, not a fixed script renamed "agent".
 
-Codex 原生執行能力由 [app-server thread/turn API](https://learn.chatgpt.com/docs/app-server) 提供。Python 端協調多個原生工作 task，每個工作有自己的本地 Git 副本；不需要把每個內部工作變成 Codex app 側欄中的獨立專案。
+Codex's native execution capability is provided by the [app-server thread/turn API](https://learn.chatgpt.com/docs/app-server). The Python side coordinates several native work tasks, each with its own local Git copy; there is no need to turn every internal piece of work into a separate project in the Codex app sidebar.
 
-## 開始執行
+## Start running
 
-目標必須是乾淨且至少有一個 commit 的本地 Git repository。這讓初始狀態、依賴輸入與 patch 都能重現。既有未提交變更會被保留，指令回報阻擋。先將自己的既有變更用正常工作流保存後再執行。
+The target must be a clean local Git repository with at least one commit. This makes the initial state, dependency inputs, and patches reproducible. Existing uncommitted changes are left as they are, and the command reports a block. Save your existing changes through your normal workflow first, then run.
 
 ```powershell
-# Windows PowerShell：在工具來源根目錄，針對指定乾淨 Git 專案
+# Windows PowerShell: from the tool's source root, against a specified clean Git project
 python se.py run --project C:/work/my-project --json C:/work/task.json
 python se.py agent --project C:/work/my-project --json C:/work/goal.json
 ```
 
-預設產出位於 `.se-state/run-<id>/` 或 `agent-<id>/`，內含輸入契約、`events.jsonl`、`report.json`、隔離副本、各任務 patch 和最終 `result.patch`。執行成功表示副本完成整合且固定檢查通過。需要套回目標時，在命令加 `--apply`；仍須目標保持原 HEAD、乾淨狀態且沒有收到停止信號。套用後保留未提交 diff，沒有自動 push 或 deploy。
+By default, output goes to `.se-state/run-<id>/` or `agent-<id>/`, containing the input contract, `events.jsonl`, `report.json`, isolated copies, each task's patch, and the final `result.patch`. A successful run means that the copy completed integration and the fixed checks passed. To apply the result to the target, add `--apply` to the command; the target must still be at its original HEAD, clean, and without a stop signal. After applying, the diff is left uncommitted; nothing is pushed or deployed automatically.
 
-安裝至另一專案時入口是 `python .se-codex/se.py`，並加 `--project .`。來源版本有 [run 範例](../examples/run.json) 和 [goal 範例](../examples/goal.json)；範例使用本專案的模組路徑和固定驗證器，適用於此專案的基線副本。
+When installed into another project, the entry point is `python .se-codex/se.py` with `--project .`. The source version has a [run example](../examples/run.json) and a [goal example](../examples/goal.json); the examples use this project's module paths and fixed validators, and apply to a baseline copy of this project.
 
-## 輸入契約
+## Input contract
 
-Task 保留 `plan` 的 `id / goal / kind / complexity / risk / uncertainty / write_paths / depends_on / acceptance`，再加 `verify`（check ID 清單）。Manifest 的 `checks` 定義 `{id, argv, timeout_seconds}`，`integration_checks` 定義整合時執行哪些 check。命令以 argv 直接執行，不經 shell；`{workspace}` 和 `{python}` 會替換為實際根目錄與目前 Python。
+A task keeps the `plan` fields `id / goal / kind / complexity / risk / uncertainty / write_paths / depends_on / acceptance` and adds `verify` (a list of check IDs). The manifest's `checks` define `{id, argv, timeout_seconds}`, and `integration_checks` defines which checks run at integration. Commands are executed directly as argv, not through a shell; `{workspace}` and `{python}` are replaced with the actual root directory and the current Python.
 
-這些驗證命令是操作者授權的本地程式，具有啟動本工具的 OS 權限；不要執行來自不明文件的 manifest。Worker 可以看到驗收命令，但不能改寫主程式持有的驗收清單。預設保護 `tests/`；若任務要新增測試，可在已審閱 manifest 中精確指定 `protected_paths`，保留獨立的驗收腳本。沒有測試能完整證明不存在缺陷，驗收覆蓋範圍仍由操作者決定。
+These verification commands are local programs authorized by the operator and have the OS permissions of whoever started this tool; do not run a manifest from an unknown document. A worker can see the acceptance commands but cannot rewrite the acceptance list held by the main program. `tests/` is protected by default; if a task needs to add tests, you can specify `protected_paths` precisely in a reviewed manifest and keep a separate acceptance script. No test can fully prove the absence of defects, and the acceptance coverage is still decided by the operator.
 
-Agent 的 goal 契約使用 `goal / acceptance / write_paths / checks / integration_checks`。Kernel 只能選既有 check ID 與授權範圍內的子路徑，不能新增驗收命令或擴張權限。重要狀態保存在外層，不依賴長期記憶中的指令。
+The agent's goal contract uses `goal / acceptance / write_paths / checks / integration_checks`. The kernel can only choose existing check IDs and subpaths within the authorized scope; it cannot add acceptance commands or expand permissions. Important state is kept in the outer layer and does not depend on instructions in long-term memory.
 
-Agent 每輪把 `agent_state` 原子寫入既有 `report.json`：目標 ID、Git 基線、綁定的記憶 epoch、目前輪次、已驗證任務 ID、patch hash、檢查結果摘要與剩餘呼叫／觀測 token／時間。`python se.py report --run <agent目錄>` 可在執行中查看最近一次 checkpoint；完整 check 輸出留在 report/journal，Kernel 下輪只收到結構化狀態、check ID 與通過與否，不把原始工具輸出直接當成新指令。這些狀態用於追蹤，不能證明模型的事實判斷正確，也不能作為權限來源。
+In each round the agent atomically writes `agent_state` to the existing `report.json`: goal ID, Git baseline, bound memory epoch, current round, verified task IDs, patch hashes, check result summaries, and remaining calls / observed tokens / time. `python se.py report --run <agent directory>` can show the latest checkpoint during execution; full check output stays in the report/journal, and in the next round the kernel receives only structured state, check IDs, and pass/fail, not raw tool output treated as new instructions. This state is for tracking; it does not prove that the model's factual judgments are correct, and it is not a source of permissions.
 
-同一份派工在一次 Agent 執行中累計兩次失敗，第三次提出完全相同的任務內容會在再次派工前阻擋。Kernel 可提出有實質差異的新策略，但仍受原有輪數、模型呼叫、時間和 token 門檻約束。此機制依任務契約的精確內容去重，不是能識別所有語意相同策略的分類器；程序中斷時只保留證據，不提供自動 resume 或重播外部效果。
+If the same dispatch has failed twice in total within one agent run, a third proposal with exactly the same task content is blocked before it is dispatched again. The kernel may propose a new strategy that differs in substance, but it is still bound by the original limits on rounds, model calls, time, and tokens. This mechanism deduplicates by the exact content of the task contract; it is not a classifier that recognizes every semantically identical strategy. When the program is interrupted it only keeps the evidence; it does not provide automatic resume or replay external effects.
 
-## 模型與限額
+## Models and limits
 
-一般派工讀取 `.codex` 原生角色設定。首次失敗後以全新上下文帶入已觀察的驗證錯誤；第三次嘗試可升級 Luna → Terra、Terra → Sol、Sol → Astra。最多三次，且不可用、限額、需核准、越界或 Git 歷史改寫不當成程式錯誤無限重試。升級事件與實際宿主回應分開記錄。
+Ordinary dispatch reads the native role settings in `.codex`. After the first failure, a fresh context carries the observed verification errors; the third attempt may escalate Luna → Terra, Terra → Sol, or Sol → Astra. There are at most three attempts, and unavailability, usage limits, required approval, out-of-scope writes, or rewritten Git history are not treated as program errors to retry indefinitely. Escalation events and actual host responses are recorded separately.
 
-Agent kernel 預設 Astra。若 host catalog 未列出它，入口回傳 `blocked`，沒有自動 alias 或降級。可對簡單示範或明確模型對照指定 `--kernel-model gpt-5.6-luna --kernel-effort low`；報告會明列此設定，不能稱為 Astra 驗收。
+The agent kernel defaults to Astra. If the host catalog does not list it, the entry point returns `blocked`; there is no automatic alias or downgrade. For a simple demonstration or an explicit model comparison you can specify `--kernel-model gpt-5.6-luna --kernel-effort low`; the report lists this setting explicitly, and it cannot be called an Astra acceptance.
 
-`max_model_calls` 是外層可計數的 turn 啟動上限；每個 Codex turn 內仍可能有多次底層模型／工具往返。`max_seconds` 在 RPC 等待、工具等待與排程边界檢查；中斷與程序清理會有短暫延遲。`max_tokens` 是 **收到用量後的停止門檻**，並非精確付費上限。進行中的推論、並行 worker 與最後一次回報可能超出門檻。沒有用量回報時不接受成功，不啟動下一次呼叫。Cached input 另列，不能把累計 token 直接當成金額。
+`max_model_calls` is the limit on turn starts that the outer layer can count; within each Codex turn there may still be several underlying model/tool round trips. `max_seconds` is checked while waiting for RPC, waiting for tools, and at scheduling boundaries; interruption and process cleanup add a short delay. `max_tokens` is a **stop threshold applied after usage is received**, not an exact billing cap. Inference in progress, parallel workers, and the last usage report may exceed the threshold. Without a usage report, success is not accepted and the next call is not started. Cached input is listed separately; cumulative tokens must not be read directly as money.
 
-## 紀錄能證明什麼
+## What the records can prove
 
-每次執行留 requested model/effort、宿主 thread 設定、reroute、thread/turn ID、原生用量、工具項目類型及 exit code、外部檢查輸出、修復、耗時和整合 patch hash。沒有保存模型私有推理；工具命令只記摘要 hash，最終文字和驗證輸出可能包含專案內容，需依專案資料規則保護本地 state。
+Each run keeps the requested model/effort, host thread settings, reroutes, thread/turn IDs, native usage, tool item types and exit codes, external check output, repairs, elapsed time, and the integration patch hash. The model's private reasoning is not saved; tool commands are recorded only as a digest hash, while final text and verification output may contain project content, so protect local state according to your project's data rules.
 
-`provider_inference_model: null` 表示原生協議未提供獨立的底層推論身分。宿主模型設定加 reroute 事件是可用證據，不能冒充底層權重的證明。Journal hash chain 可偵測意外編輯；同一 OS 使用者可改程式／整條日誌時，不是不可竄改的外部稽核服務。
+`provider_inference_model: null` means that the native protocol does not provide a separate underlying inference identity. The host's model setting plus reroute events are usable evidence and must not be passed off as proof of the underlying weights. The journal hash chain can detect accidental edits; when the same OS user can change the program or the whole log, it is not a tamper-proof external audit service.
 
-## 停止與污染
+## Stopping and contamination
 
 ```powershell
-# Windows PowerShell；以實際回報的 run directory 替換路徑
+# Windows PowerShell; replace the path with the run directory actually reported
 python se.py report --run C:/work/state/run-id
 python se.py stop --run C:/work/state/run-id
 ```
 
-`stop` 寫入 STOP 信號；transport 會要求中斷原生 turn，阻止新派工與套用。中斷、逾時、輸入請求或失聯的執行不能自動重播。`report` 只讀紀錄；若主程序被強制終止，最後的 running 紀錄代表未完成，必須先检查副本和原生執行狀態，再以新契約建立全新執行。
+`stop` writes a STOP signal; the transport asks to interrupt the native turn, and new dispatch and apply are prevented. A run that was interrupted, timed out, asked for input, or lost contact cannot be replayed automatically. `report` only reads records; if the main program was forcibly terminated, a final record of running means that it did not finish. You must first check the copies and the native execution state, then create a brand-new run with a new contract.
 
-Manifest 可附 `memory: {db, scope}` 綁定既有 memory store。Supervisor 在開始、工具等待、派工和整合邊界檢查 frozen/epoch；污染、撤銷或記憶變更時丟棄舊上下文並停止整合。此入口目前不自動召回或寫入長期記憶，避免未知記憶被偷偷灌入 kernel。來源／候選／receipt／回復仍走 [記憶操作手冊](MEMORY_RUNBOOK.md) 的 gateway。被污染的原生聊天不會被程式「洗乾淨」。
+A manifest can attach `memory: {db, scope}` to bind an existing memory store. The supervisor checks frozen/epoch at the start, while waiting for tools, at dispatch, and at integration boundaries; on contamination, revocation, or a memory change it discards the old context and stops integration. This entry point currently does not automatically recall or write long-term memory, so that unknown memory is not slipped into the kernel. Sources / candidates / receipts / recovery still go through the gateway described in the [memory runbook](MEMORY_RUNBOOK.md). A contaminated native chat is not "washed clean" by the program.
 
-v0.3 將 DB 路徑正規化後保存在執行契約；監看只讀既有 scope，缺少資料庫或 scope 時拒絕執行，不自動建立空白記憶。Agent 派工同時固定傳遞 `memory.expected_epoch`，避免子執行把派工間隙已變更的記憶當成新基線。固定驗收之後、接受 patch 之前也再檢查停止／epoch，預設只輸出 patch 時一樣適用。事故保全可用 `recover --db ... --scope ... --json ... --run ...`，細節與可執行範例在記憶操作手冊。
+v0.3 normalizes the DB path and saves it in the execution contract; monitoring only reads an existing scope, and a missing database or scope causes a refusal to run instead of automatically creating empty memory. Agent dispatch also always passes `memory.expected_epoch`, so that a child run does not take memory that changed between dispatches as its new baseline. Stop/epoch is checked again after fixed acceptance and before the patch is accepted, and this also applies when only a patch is output by default. To preserve an incident, use `recover --db ... --scope ... --json ... --run ...`; details and a runnable example are in the memory runbook.
 
-Worker 用 workspace-write、kernel 用 read-only，拒絕互動核准；關閉可枚舉 MCP、apps、web 與 remote plugins 的本次呼叫配置，不修改帳號全域設定。這些是本機程式的防護層，不是對惡意程式的通用隔離保證。尤其寫入範圍以 diff 驗收，不是 OS 路徑 ACL；高敏感資料仍須專用權限 profile 或独立 OS 身分。
+Workers use workspace-write and the kernel uses read-only, and interactive approval is refused. Enumerable MCP servers, apps, web, and remote plugins are turned off in the configuration of this call only, without modifying the account's global settings. These are protection layers of a local program, not a general isolation guarantee against malicious programs. In particular, the write scope is accepted by diff, not by an OS path ACL; highly sensitive data still needs a dedicated permission profile or a separate OS identity.
 
-## 驗證
+## Verification
 
-`python se.py test` 只跑 deterministic 回歸。執行器測試使用真正 Git 副本和獨立 Python 檢查，模型替身只控制結果；原生推論驗收另見 [評測说明](BENCHMARK.md) 與實際結果文件。測試失敗看具名的 test、固定 check 的 stderr 與 run report，不靠重新提示模型猜原因。
+`python se.py test` runs only deterministic regression tests. The executor tests use real Git copies and independent Python checks, and the model stand-in only controls the result; for native inference acceptance, see the [benchmark guide](BENCHMARK.md) and the actual result documents. When a test fails, look at the named test, the stderr of the fixed check, and the run report, rather than prompting the model again to guess the cause.

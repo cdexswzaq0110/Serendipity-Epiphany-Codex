@@ -1,228 +1,228 @@
-# Serendipity — Epiphany Codex：實作方案
+# Serendipity — Epiphany Codex: implementation plan
 
-日期：2026-09-07。這份文件保留最初的設計與驗收目標。使用者其後授權「全權交給你」並要求繼續完成，已實作本機版本；實際指令以 [README](../README.md) 與 [操作手冊](MEMORY_RUNBOOK.md) 為準，實測結果見 [EVALUATION](EVALUATION.md)。下方原設計的檔名/API 與 P3 完整保護目標不等於均已落地。
+Date: 2026-09-07. This document keeps the original design and acceptance goals. The user later authorized "I leave it entirely to you" and asked to continue to completion, and the local version has been implemented; for the actual commands, rely on the [README](../README.md) and the [runbook](MEMORY_RUNBOOK.md), and for measured results see [EVALUATION](EVALUATION.md). The file names/APIs of the original design below and the full protection goals of P3 have not all been implemented.
 
-本輪落地：P1 原生角色、短 skills、路由器與分批派工契約；P2 SQLite gateway、固定 worker MCP、准入/receipt/追溯/隔離/恢復/效果紀錄；P3 hooks 診斷、權限設定產生器與 Windows 拋棄式沙箱探測；P4 不覆寫的專案安裝器。使用 Python 標準庫，沒有加入 Web UI、向量庫、Docker 或 CI。
+Implemented in this round: P1 native roles, short skills, router, and batched dispatch contracts; P2 SQLite gateway, fixed worker MCP, and admission/receipt/tracing/quarantine/recovery/effect records; P3 hook diagnostics, a permission configuration generator, and a disposable Windows sandbox probe; P4 a project installer that does not overwrite. It uses the Python standard library, with no web UI, vector store, Docker, or CI.
 
-與原規格的明確差異：快照限定原 store 與安全日誌，不做跨 DB 災難重建；外部補償紀錄與人工核對可用，但不替未接入工具自動執行；本機 Astra 清單缺項、hooks 尚未受信任，完整原生多模型推論與實際 worker 的全工具隔離仍待環境驗收。這些限制不會被報成通過。
+Explicit differences from the original specification: snapshots are limited to the original store and safety log, with no cross-DB disaster rebuild; external compensation records and manual checks are available, but nothing is executed automatically for tools that are not connected; Astra is missing from the local list, the hooks are not yet trusted, and full native multi-model inference and full tool isolation of actual workers still await acceptance in a suitable environment. These limitations are not reported as passed.
 
-## 1. PRD：目標、使用者與完成條件
+## 1. PRD: goal, users, and completion criteria
 
-為使用 Codex Desktop / CLI 的開發者提供可重用的開發 Agent：Astra 負責 kernel、系統規劃與調度；依工作難度派 Sol、Terra、Luna 並行處理獨立子任務，並提供可追溯、可撤回、可復原的專案記憶。
+Provide a reusable development agent for developers who use Codex Desktop / CLI: Astra is responsible for the kernel, system planning, and dispatch; Sol, Terra, and Luna are dispatched by difficulty to handle independent subtasks in parallel; and project memory is traceable, revocable, and recoverable.
 
-核心情境：
+Core scenarios:
 
-1. 開發者提出功能或 bug；kernel 定義完成條件與範圍，派工，驗證，修正後交付。
-2. 常规工作使用較低模型等級；困難、敏感或跨模組工作提高等級，記錄升級理由。
-3. 外部文件與過往教訓进入記憶時先隔離為候選；可信來源與驗證過程可追溯。
-4. 一則記憶被發現錯誤後，能找出接觸它的任務與成果，停止後續傳播，從可信狀態重新工作。
+1. A developer raises a feature or bug; the kernel defines completion criteria and scope, dispatches, verifies, and delivers after corrections.
+2. Routine work uses a lower model tier; difficult, sensitive, or cross-module work uses a higher tier, and the reason for escalation is recorded.
+3. External documents and past lessons are first isolated as candidates when they enter memory; trusted sources and the verification process are traceable.
+4. When a memory is found to be wrong, the tasks and results that touched it can be found, further spread stopped, and work restarted from a trusted state.
 
-首版完整完成條件：原生模型分工可實際啟動；至少一個並行開發情境通過驗收；記憶污染演練涵蓋准入、召回、撤銷、下游影響、舊快照恢復；所有未被系統觀測的操作明確標成未知。
+Full completion criteria of the first version: native model division of work can actually start; at least one parallel development scenario passes acceptance; the memory contamination drill covers admission, recall, revocation, downstream impact, and old snapshot recovery; every operation the system did not observe is explicitly marked unknown.
 
-初期不包含：自製聊天 UI、向量庫、知識圖譜服務、無限制自我改寫、完整重寫原專案、Docker、CI/CD、正式部署。這些不影響上述主流程，不先引入。
+Not included initially: a self-built chat UI, a vector store, a knowledge graph service, unlimited self-rewriting, a full rewrite of the original project, Docker, CI/CD, or formal deployment. These do not affect the main flow above and are not introduced first.
 
-## 2. 啟動前判斷與取捨
+## 2. Judgments and trade-offs before starting
 
-- 真問題：目前 Codex 入口並不提供 Codex 原生派工；記憶檢查只在 commit 前，且無完整使用紀錄。
-- 最小解：使用 Codex 現有 skills / custom agents / hooks；只有必須確定執行的記憶與驗證邏輯才写 Python 標準庫程式。
-- 相容性：新版本只寫入目前目標工作區。來源專案保持原樣；保留來源授權與改編說明。全域 Codex 設定、既有任務與使用者記憶不在移植寫入範圍。
-- 採納圖片中的短指令、按需載入、清楚完成條件與停止點；不把圖片中的產品架構或作者歸屬當已驗證事實。
+- Real problem: the current Codex entry point does not provide native Codex dispatch; memory is checked only before a commit, and there is no complete usage record.
+- Minimal solution: use Codex's existing skills / custom agents / hooks; write Python standard library code only for memory and verification logic that must run deterministically.
+- Compatibility: the new version writes only to the current target workspace. The source project stays as it is; keep the source license and a note on the adaptation. Global Codex settings, existing tasks, and user memory are not within the port's write scope.
+- Adopt the short instructions, on-demand loading, clear completion criteria, and stopping points from the image; do not treat the product architecture or author attribution in the image as verified facts.
 
-## 3. SA：資料與操作流程
+## 3. SA: data and operation flow
 
 ```text
-使用者需求
-  → kernel：確認目標 / 成功條件 / 授權邊界
-  → 任務契約：依賴、寫入範圍、模型、驗收
-  → 只給本次所需的可信指令與有來源的資料
-  → Sol / Terra / Luna 子 Agent
-  → 產物 + 變更範圍 + 可重現驗證證據
-  → kernel 整合 / 必要審查 / 驗收
-  → 成果；值得保存的經驗先成為記憶候選
+User requirement
+  → kernel: confirm goal / success criteria / authorization boundary
+  → task contract: dependencies, write scope, model, acceptance
+  → give only the trusted instructions and sourced data needed this time
+  → Sol / Terra / Luna subagents
+  → artifacts + scope of changes + reproducible verification evidence
+  → kernel integration / necessary review / acceptance
+  → result; experience worth keeping first becomes a memory candidate
 ```
 
-資料所有權：使用者擁有需求與授權；kernel 擁有派工決策；worker 擁有被指派的修改範圍；memory gateway 管版本、准入、檢索與撤銷；人類操作者持有隔離解除與敏感恢復權限。
+Data ownership: the user owns requirements and authorization; the kernel owns dispatch decisions; a worker owns the change scope assigned to it; the memory gateway manages versions, admission, retrieval, and revocation; the human operator holds the authority for releasing quarantine and for sensitive recovery.
 
-三種資料保持分離：
+Three kinds of data stay separate:
 
-- **指令與政策**：精簡 AGENTS / agent config / 已審閱 skills；正常 worker 不自我改寫。
-- **記憶資料**：來源、事實、證據、適用範圍、失效條件；不自動升級為指令。
-- **執行證據**：task ID、模型、memory revision、測試、成果版本；不保存隱藏推理內容。
+- **Instructions and policy**: compact AGENTS / agent config / reviewed skills; a normal worker does not rewrite itself.
+- **Memory data**: source, facts, evidence, applicable scope, invalidation conditions; not automatically promoted to instructions.
+- **Execution evidence**: task ID, model, memory revision, tests, result version; hidden reasoning content is not saved.
 
-## 4. SD：最小架構
+## 4. SD: minimal architecture
 
 ```mermaid
 flowchart TD
-    U[使用者] --> K[Astra kernel]
-    K --> R[任務契約與模型選擇]
-    R --> L[Luna：簡單有界工作]
-    R --> T[Terra：一般實作與測試]
-    R --> S[Sol：困難實作與審查]
-    L --> V[驗收與整合]
+    U[User] --> K[Astra kernel]
+    K --> R[Task contract and model choice]
+    R --> L[Luna: simple bounded work]
+    R --> T[Terra: ordinary implementation and tests]
+    R --> S[Sol: difficult implementation and review]
+    L --> V[Acceptance and integration]
     T --> V
     S --> V
     V --> K
-    K --> G[記憶 gateway]
-    G --> C[候選 / 有效 / 隔離 / 撤銷版本]
-    G --> E[使用收據與衍生關係]
-    E --> I[事件調查與恢复計畫]
+    K --> G[Memory gateway]
+    G --> C[Candidate / active / quarantined / revoked versions]
+    G --> E[Usage receipts and derivation]
+    E --> I[Incident investigation and recovery plan]
     I --> U
 ```
 
-Codex 負責實際模型調用與子任務生命週期，repo 不假裝能直接呼叫只存在於此聊天環境的 `collaboration` 或 `mcp__codex_app` 工具。日後若需要獨立自動調度，另用已核對的 App Server 介面，不寫 UI 私有端點。
+Codex is responsible for the actual model calls and the subtask lifecycle; the repo does not pretend to be able to call `collaboration` or `mcp__codex_app` tools directly, which exist only in this chat environment. If independent automatic dispatch is needed later, use the checked App Server interface separately, and do not write against private UI endpoints.
 
-新 context 只隔離對話；worktree 只隔離修改；OS 身分、sandbox 與可用工具決定真正存取權。三者不可互相替代。
+A new context isolates only the conversation; a worktree isolates only changes; the OS identity, sandbox, and available tools determine real access. The three cannot replace each other.
 
-## 5. 模型路由與並行策略
+## 5. Model routing and parallel strategy
 
-| 角色 / 難度 | 模型 | 起始 reasoning | 典型工作 |
+| Role / difficulty | Model | Starting reasoning | Typical work |
 |---|---|---|---|
-| kernel、系統設計、核心調度、重大衝突裁決 | `gpt-6-astra` | high；最困難再提高至宿主支援等級 | PRD / SA / SD、任務切分、安全邊界、方向判斷 |
-| 高難度 | `gpt-5.6-sol` | high | 跨模組修改、棘手 debug、記憶與恢復邏輯、安全審查 |
-| 一般 | `gpt-5.6-terra` | medium | 有清楚規格的實作、測試、常規分析 |
-| 簡單 | `gpt-5.6-luna` | low / medium | 搜尋、盤點、格式整理、明確且可機械驗證的小改 |
+| kernel, system design, core dispatch, ruling on major conflicts | `gpt-6-astra` | high; raised to the level the host supports only for the hardest work | PRD / SA / SD, task splitting, security boundaries, direction |
+| High difficulty | `gpt-5.6-sol` | high | Cross-module changes, tricky debugging, memory and recovery logic, security review |
+| Ordinary | `gpt-5.6-terra` | medium | Implementation with a clear specification, tests, routine analysis |
+| Simple | `gpt-5.6-luna` | low / medium | Search, inventory, formatting, small explicit changes that can be verified mechanically |
 
-Luna 可以處理低風險小改，不因模型較小一律禁寫；但涉及權限、秘密、資料刪除、恢復或規則修改時至少由 Sol 處理，重大決策回 kernel。
+Luna can handle low-risk small changes and is not barred from writing just because the model is smaller; but when permissions, secrets, data deletion, recovery, or rule changes are involved, at least Sol handles it, and major decisions go back to the kernel.
 
-路由考慮四件事：需求歧義、相依跨度、錯誤影響、驗證難度。不能只看 prompt 長度、檔案數或關鍵字。
+Routing considers four things: ambiguity of the requirement, span of dependencies, impact of errors, and difficulty of verification. It must not look only at prompt length, file count, or keywords.
 
 ```text
-若是 kernel / 架構 / 重大裁決 → Astra
-否則若高風險、跨模組、難重現 → Sol
-否則若目標明確、影響小且驗證簡單 → Luna
-其餘 → Terra
-派工前核對宿主是否支援 model + reasoning
+If kernel / architecture / major ruling → Astra
+Else if high risk, cross-module, or hard to reproduce → Sol
+Else if the goal is clear, the impact small, and verification simple → Luna
+Otherwise → Terra
+Before dispatch, check that the host supports model + reasoning
 ```
 
-執行契約：
+Execution contract:
 
-- 顯式設定子 Agent model 和 reasoning，預設子模型 Terra，避免意外全部繼承 Astra。
-- 記錄 requested model、host 回報的實際配置、選擇理由、重試與驗收結果；沒有實際資訊就寫 unknown。
-- 同一失敗第一次依證據修正；第二次仍失敗時停止同一路徑，由 kernel 回報根因與選項。升級模型不重設失敗計數，不偷偷延長工作。
-- 缺模型或額度不足時回報可用選項，不靜默全部升 Astra。價格、餘額未知就不產生虛構成本。
-- 初始上限：3 個子任務並行，符合目前宿主容量；不為了填滿名額而派工。先並行唯讀與不相交的工作；共享 schema、lockfile、Git 寫操作序列化。
-- 每個有寫入的子任務列出 write scope，輸出後檢查 diff；scope 宣告是協作約束，除非搭配 filesystem policy，否則不是安全隔離。
-- 每次 brief 提供目標、必要輸入、scope、依賴、驗收、停止條件、輸出格式及 memory receipts。未相關的整段對話不隨便繼承。
-- 一般延續可以使用原子任務；污染事件、失效上下文或需要改模型時使用新的乾淨 brief，且遵守當前宿主的 history-fork 限制。
+- Set the subagent model and reasoning explicitly, with Terra as the default submodel, to avoid everything accidentally inheriting Astra.
+- Record the requested model, the actual configuration reported by the host, the reason for the choice, retries, and acceptance results; write unknown when there is no actual information.
+- On the first occurrence of a failure, fix it from evidence; if it still fails the second time, stop that path, and the kernel reports the root cause and options. Escalating the model does not reset the failure count or secretly extend the work.
+- When a model is missing or quota is insufficient, report the available options; do not silently escalate everything to Astra. If price and balance are unknown, do not produce a fictional cost.
+- Initial limit: 3 parallel subtasks, matching the current host capacity; do not dispatch just to fill slots. Run read-only and disjoint work in parallel first; serialize shared schemas, lockfiles, and Git writes.
+- Every subtask that writes lists its write scope, and the diff is checked after output; a scope declaration is a collaboration constraint and not security isolation unless paired with a filesystem policy.
+- Every brief provides the goal, necessary inputs, scope, dependencies, acceptance, stop conditions, output format, and memory receipts. Do not casually inherit an entire unrelated conversation.
+- Ordinary continuation can use the original subtask; for contamination incidents, invalid contexts, or a needed model change, use a new clean brief and follow the host's current history-fork limits.
 
-## 6. Skills 與常駐指令
+## 6. Skills and always-on instructions
 
-首輪能力收斂成三個入口：
+First-round capability converges on three entry points:
 
-1. `se-kernel`：規劃、難度分流、派工、驗收；debug、review、handoff 細節按需進 references。
-2. `se-memory`：記錄候選、檢索、驗證、失效；實際資料操作經 gateway。
-3. `se-recover`：發現污染時的隔離、影響報告、恢復與演練。
+1. `se-kernel`: planning, difficulty tiers, dispatch, acceptance; details of debug, review, and handoff go into references as needed.
+2. `se-memory`: record candidates, retrieve, verify, invalidate; actual data operations go through the gateway.
+3. `se-recover`: quarantine, impact reports, recovery, and drills when contamination is found.
 
-根 AGENTS 只保留需求邊界、任務所有權、驗證原則、模型分工入口、記憶不能改政策。PRD / SA / SD、ML、資料庫、部署等詳細工作流不全部常駐。
+The root AGENTS keeps only requirement boundaries, task ownership, verification principles, the entry point for model division of work, and the rule that memory cannot change policy. Detailed workflows such as PRD / SA / SD, ML, databases, and deployment are not all kept always on.
 
-同一資訊保持一個來源：model 在 agent config，流程在對應 skill，狀態在資料庫。README 不再人工維護容易過時的能力數量。
+Keep one source for each piece of information: models in the agent config, processes in the corresponding skill, and state in the database. The README no longer manually maintains capability counts that easily go stale.
 
-## 7. 記憶資料結構
+## 7. Memory data structure
 
-先用 Python `sqlite3`，不增加 ORM、向量資料庫或 LLM 框架。索引為可重建資料；精確來源與使用記錄不可由相似度推斷。
+Start with Python `sqlite3`, adding no ORM, vector database, or LLM framework. Indexes are rebuildable data; exact sources and usage records must not be inferred from similarity.
 
-| 資料 | 最小欄位與責任 |
+| Data | Minimum fields and responsibility |
 |---|---|
-| source receipt | source_id、scope、來源種類、locator、來源版本/hash、取得時間；由入口記錄，不能由 worker 自證可信 |
-| memory revision | memory_id、revision、內容/hash、source_id、適用範圍、失效時間/條件、policy_version、state |
-| run receipt | run_id、thread_id、model、effort、狀態、memory_epoch、開始/完成時間 |
-| recall receipt | run_id、memory_id、revision、實際交付內容 hash、記錄時間；不默默漏寫 |
-| artifact revision | artifact_id、檔案/commit/輸出定位、版本/hash、producing run、needs_review 狀態 |
-| lineage edge | 精確 parent / child ID 與 revision、關係、run_id；區分 source_access、recalled、derived、produced，不推斷模型內部因果 |
-| safety event | 遞增 seq、incident_id、對象版本、隔離/撤銷/重新審核、原因；恢復時保留 |
-| effect receipt | effect_id、run_id、工具、目標、idempotency_key、外部 reference、狀態；僅涵蓋經受控介面的效果 |
-| snapshot manifest | schema_version、event_seq、memory_epoch、payload hash、可信 policy 版本、建立時間 |
+| source receipt | source_id, scope, source kind, locator, source version/hash, time obtained; recorded by the entry point, not self-certified as trusted by a worker |
+| memory revision | memory_id, revision, content/hash, source_id, applicable scope, expiry time/condition, policy_version, state |
+| run receipt | run_id, thread_id, model, effort, status, memory_epoch, start/finish time |
+| recall receipt | run_id, memory_id, revision, hash of the content actually delivered, record time; never silently skipped |
+| artifact revision | artifact_id, file/commit/output location, version/hash, producing run, needs_review state |
+| lineage edge | exact parent / child ID and revision, relation, run_id; distinguishes source_access, recalled, derived, and produced, and does not infer causation inside the model |
+| safety event | increasing seq, incident_id, target version, quarantine/revoke/re-review, reason; kept during recovery |
+| effect receipt | effect_id, run_id, tool, target, idempotency_key, external reference, status; covers only effects through controlled interfaces |
+| snapshot manifest | schema_version, event_seq, memory_epoch, payload hash, trusted policy version, creation time |
 
-狀態：`candidate → active → superseded`；任何未撤銷版本可以 `quarantined`；`revoked` 是終止狀態。更正建立新 revision；解除隔離需要新的驗證事件，不能直接把錯誤版本改回有效。
+States: `candidate → active → superseded`; any version that is not revoked can be `quarantined`; `revoked` is a terminal state. A correction creates a new revision; releasing quarantine requires a new verification event, and a wrong version cannot simply be changed back to valid.
 
-來源種類與可信度不是同一欄：external 內容可在保留外部來源的前提下通過本地驗證，不能改標為 self-observed 來洗掉 lineage。active 表示符合當前准入政策，不保證內容永遠正確。
+Source kind and trustworthiness are not the same field: external content can pass local verification while keeping its external source, but it cannot be relabeled as self-observed to wash away lineage. active means that it meets the current admission policy; it does not guarantee that the content is always correct.
 
-## 8. 准入、召回、容量與政策邊界
+## 8. Admission, recall, capacity, and policy boundary
 
 ```text
-外部資料 → source receipt → candidate
-  → 檢查格式 / 來源 / scope / 敏感資料 / 本地證據
-  → 驗證與准入事件 → active
+External data → source receipt → candidate
+  → check format / source / scope / sensitive data / local evidence
+  → verification and admission event → active
 
-召回請求 → 檢查事件凍結狀態與 scope
-  → 只取目前有效、未過期、未隔離、未撤銷版本
-  → 在同一交易內寫 recall receipt
-  → 提交成功才提供帶來源的記憶資料
+Recall request → check incident freeze state and scope
+  → take only versions that are currently valid, not expired, not quarantined, and not revoked
+  → write the recall receipt in the same transaction
+  → provide memory data with sources only after the commit succeeds
 ```
 
-- 決定性的准入門檻不能用模型自行填的 `validated: yes` 代替證據。
-- 不可信資料不插入 developer 指令；記憶不能修改模型、權限、工具白名單或驗收標準。結構化與隔離能降低 prompt injection 風險，不能完全消除。依據：[OpenAI agent safety](https://developers.openai.com/api/docs/guides/agent-builder-safety)。
-- 召回先記錄後交付；DB 失效時拒用記憶，可以明確轉入「無記憶工作」，不能假裝成功載入。
-- 召回筆數、總字元量、候選/有效容量可配置；達上限停止新增或要求整理，不靜默刪除安全事件。初始建議每次最多 3 則，總長度由測試決定。
-- checksum 驗證內容是否變動；TTL / anchors 發現可能過期；它們都不能判斷內容真假。
-- 政策檔、skill、AGENTS 的修改與一般 memory activation 分開；需要產生可審查 diff 與回歸證據，不自動把記憶寫回常駐指令。
-- 索引摘要仍是資料，可能含攻擊文字；縮短摘要不會使它自動可信。
+- A deterministic admission threshold cannot use the model's self-filled `validated: yes` in place of evidence.
+- Untrusted data is not inserted into developer instructions; memory cannot change models, permissions, tool allowlists, or acceptance criteria. Structure and isolation can reduce prompt injection risk but not eliminate it. Basis: [OpenAI agent safety](https://developers.openai.com/api/docs/guides/agent-builder-safety).
+- Recall is recorded before delivery; when the DB fails, memory is refused, and work may explicitly switch to "no-memory work", but it must not pretend to have loaded successfully.
+- The number of recalled items, total characters, and candidate/active capacity are configurable; at the limit, stop adding or ask for cleanup, and never silently delete safety events. The initial suggestion is at most 3 items per recall, with total length decided by testing.
+- A checksum verifies whether content changed; TTL / anchors find possible staleness; neither can judge whether content is true.
+- Changes to policy files, skills, and AGENTS are separate from ordinary memory activation; they need a reviewable diff and regression evidence, and memory is not automatically written back into always-on instructions.
+- An index summary is still data and may contain attack text; shortening a summary does not make it automatically trustworthy.
 
-## 9. 記憶已被使用：實際事件處置
+## 9. Memory has already been used: actual incident handling
 
-### 9.1 立即止血與保全
+### 9.1 Contain immediately and preserve
 
-1. 暫停受影響工作與記憶寫入/召回；中止受影響 Agent，另外盤查仍在執行的 shell / background job，不能假設結束 Agent 就取消外部動作。
-2. 保全當前版本、收據、policy hash、成果 diff 與 incident ID。只存必要且可分享的證據，秘密不寫入一般 log。
-3. 若新系統尚未安裝：由操作者先停止舊工作，以唯讀方式記錄 Git status / log、對照可疑 Lesson 的引用與未提交變更；沒有 receipts 的影響範圍標為未知，擴大人工檢查。
+1. Pause affected work and memory writes/recall; stop affected agents, and separately check shell / background jobs that are still running. Do not assume that ending an agent cancels external actions.
+2. Preserve the current version, receipts, policy hash, result diff, and incident ID. Store only necessary, shareable evidence, and do not write secrets to ordinary logs.
+3. If the new system is not yet installed: the operator first stops the old work, records Git status / log read-only, and compares references to the suspicious Lesson with uncommitted changes; without receipts, mark the affected scope unknown and widen the manual check.
 
-### 9.2 撤銷與影響範圍
+### 9.2 Revocation and impact scope
 
-在資料庫交易內寫入撤銷事件並提高 memory_epoch；未完成閉包計算前凍結該 scope 召回。記錄來源進入 context 的 source_access，即使它尚未寫成 memory 也納入調查。依 `source → run`、`memory → run → artifact → run → memory` 等已記錄邊，保守找出可能受影響的下游項目：
+Write the revocation event and raise memory_epoch within a database transaction; freeze recall for that scope until the closure has been computed. Record source_access for sources that entered a context, and include them in the investigation even if they were never written as memory. Following recorded edges such as `source → run` and `memory → run → artifact → run → memory`, conservatively find downstream items that may be affected:
 
-- 下游記憶先隔離。
-- 接觸舊 epoch 的執行結果失去自動整合資格；不能把已取得污染資料的長任務當成乾淨任務。
-- 成果標 `needs_review`，列出接觸路徑與證據。
-- 外部效果列入事件報告；沒有紀錄或無法取得狀態時保留 unknown / uncertain。
+- Downstream memory is quarantined first.
+- Results of runs that touched the old epoch lose eligibility for automatic integration; a long task that has already received contaminated data must not be treated as a clean task.
+- Results are marked `needs_review`, listing the exposure path and evidence.
+- External effects are listed in the incident report; when there is no record or the state cannot be obtained, keep unknown / uncertain.
 
-接收 artifact、啟用 memory、建立 effect intent 時，在同一資料庫交易中檢查 run epoch 與 scope 最新 epoch 是否相等；不相等就拒絕。受控 dispatcher 在實際外部呼叫前再次檢查並記錄開始；檢查後已送出的外部請求仍可能與撤銷交錯，必須標成在途效果並查明結果，不能宣稱資料庫交易能撤回它。
+When accepting an artifact, activating memory, or creating an effect intent, check in the same database transaction whether the run epoch equals the scope's latest epoch, and refuse if it does not. The controlled dispatcher checks again and records the start before the actual external call; an external request sent after the check may still interleave with a revocation, and it must be marked as an in-flight effect with its result investigated. It must not be claimed that a database transaction can recall it.
 
-報告區分「曾接觸、待檢查」與「已有產物/測試證據需修正」，不把單純讀過說成確定採用。同時有安全來源與污染來源的成果仍需重驗，不能靠另一個 owner 自動洗白。圖只保證涵蓋經 gateway 記錄的路徑，不宣稱能推導所有未觀測行為。
+The report distinguishes "was exposed, needs checking" from "has artifact/test evidence and needs correction", and does not describe merely having read something as definite adoption. Results with both safe and contaminated sources still need re-verification and cannot be washed clean automatically by another owner. The graph guarantees coverage only of paths recorded by the gateway and does not claim to derive all unobserved behavior.
 
-### 9.3 恢復乾淨工作環境
+### 9.3 Restore a clean working environment
 
-1. 選擇經操作者確認的 policy / 程式基準與記憶快照；先匯入 staging，檢查 schema、hash 與差異。
-2. 恢復開始時凍結 scope，重新讀取最新 event_seq / epoch；若和 restore-plan 基準不同，舊 plan 失效並重算。在與撤銷操作序列化的交易內合併內容，保留並套用**現在的撤銷事件**。安全事件 journal 不由快照覆蓋或倒退；被撤銷記憶與 policy 不得隨舊快照重新啟用。
-3. 從有效內容重建索引；恢復失敗保持凍結，不能宣告成功。
-4. 開全新 session，使用已核對指令、最少任務資料與有效記憶。不要 fork 或 resume 污染對話；compact 和刪記憶都不會清除已進入目前 context 的文字。
-5. 在獨立分支/工作樹對成果做最小修正與驗證。保留使用者當前修改；不自動 reset、刪檔或覆蓋原工作區。
-6. 重新驗證受影響成果，由操作者解除事件凍結，留下原因、證據與尚未處理項目。
+1. Choose a policy / program baseline and memory snapshot confirmed by the operator; import into staging first and check the schema, hash, and differences.
+2. Freeze the scope at the start of recovery and read the latest event_seq / epoch again; if they differ from the restore-plan baseline, the old plan is invalid and must be recomputed. Merge content in a transaction serialized with revocation operations, keeping and applying the **current revocation events**. The safety event journal is not overwritten or rewound by the snapshot; revoked memory and policy must not be re-enabled along with an old snapshot.
+3. Rebuild the index from valid content; if recovery fails, stay frozen and do not declare success.
+4. Open a brand-new session with checked instructions, minimal task data, and valid memory. Do not fork or resume the contaminated conversation; neither compacting nor deleting memory clears text that has already entered the current context.
+5. Make minimal corrections and verification of the result on a separate branch/worktree. Keep the user's current changes; do not automatically reset, delete files, or overwrite the original workspace.
+6. Re-verify affected results; the operator lifts the incident freeze, leaving the reason, evidence, and items not yet handled.
 
-### 9.4 外部動作與補償
+### 9.4 External actions and compensation
 
-Git、資料庫、郵件、部署與第三方工具各有不同恢復方式，不能稱作一筆跨系統原子回滾。
+Git, databases, email, deployment, and third-party tools each have different ways to recover and cannot be called a single cross-system atomic rollback.
 
-- 在受控工具呼叫前記錄 planned effect；完成記 applied 與外部 reference。
-- 當機、timeout 或成功回應遺失時標 uncertain；先查詢實際外部狀態，不能盲目重送。
-- 補償是新的操作，保留 `compensates` 關聯與冪等鍵。遠端不支援冪等且狀態不可查時，轉人工處理。
-- 已推送/合併的程式可透過 corrective commit / revert 修正；已被下游使用的效果不會因此消失。已寄出的訊息只能更正，不能當成未發生。
-- 首版只產生補償計畫與狀態紀錄。實際外部寫入、正式部署、刪除或發訊息仍需該動作的使用者授權。
+- Record the planned effect before a controlled tool call; on completion, record applied and the external reference.
+- On a crash, a timeout, or a lost success response, mark it uncertain; check the actual external state first and do not blindly resend.
+- A compensation is a new operation that keeps the `compensates` link and an idempotency key. When the remote does not support idempotency and its state cannot be queried, switch to manual handling.
+- Pushed/merged code can be corrected with a corrective commit / revert; effects already used downstream do not disappear because of it. A sent message can only be corrected and cannot be treated as if it never happened.
+- The first version only produces compensation plans and state records. Actual external writes, formal deployment, deletion, or sending messages still need the user's authorization for that action.
 
-## 10. 安全保證的分級
+## 10. Levels of security guarantee
 
-**治理模式**：原生 Codex + skills + hooks + 本地 gateway。可提供正常操作路徑的版本、准入、使用紀錄、撤銷與恢復；如果 Agent 可直接改同一 DB / hooks / 檔案，仍能繞過。不得把它宣稱為抵抗同權限攻陷的安全沙箱。
+**Governance mode**: native Codex + skills + hooks + local gateway. It provides versions, admission, usage records, revocation, and recovery on the normal operating path; an agent that can directly change the same DB / hooks / files can still bypass it. It must not be claimed to be a security sandbox that resists compromise at the same permission level.
 
-**受保護模式**：gateway / DB / 撤銷紀錄放在 worker 不可直接讀寫的位置，使用不同 OS 身分或等效受控服務；原始未核准內容不掛入 worker 可讀空間，只暴露最小讀取/候選提交介面。政策修改、啟用與恢復使用另一個操作者權限。以實際拒絕 DB 直寫/越權讀取的測試驗證。
+**Protected mode**: the gateway / DB / revocation records are placed where workers cannot read or write directly, using a different OS identity or an equivalent controlled service; raw unapproved content is not mounted in the worker's readable space, and only minimal read / candidate submission interfaces are exposed. Policy changes, activation, and recovery use a separate operator permission. It is verified by tests that actually deny direct DB writes / unauthorized reads.
 
-此模式必須實際滿足：DB / journal 的 OS ACL、每個 IPC/API 方法的角色與 scope 驗證、worker 不持有管理憑證且不能啟動高權限 helper。原始資料擷取在獨立低權限 context/process；已讀過原文的 ingestion worker 不能只因候選已隔離就被稱為乾淨。worker 若可直接呼叫外部寫入工具，該路徑不在 gateway 的 epoch 保護範圍。
+This mode must actually satisfy: OS ACLs on the DB / journal, role and scope validation for every IPC/API method, and workers holding no administrative credentials and being unable to start a high-privilege helper. Raw data is captured in a separate low-privilege context/process; an ingestion worker that has read the original text cannot be called clean just because the candidate has been quarantined. If a worker can call external write tools directly, that path is not covered by the gateway's epoch protection.
 
-Hook 做預檢與診斷，並確認 trust 與有效性；不能靠未信任 hook 或預設 fail-open 路徑阻擋風險。讀寫 gateway 的核心交易才負責拒用判定。[Codex hooks 的工具覆蓋限制](https://learn.chatgpt.com/docs/hooks)。
+Hooks do preflight checks and diagnostics, and their trust and validity are confirmed; untrusted hooks or paths that fail open by default cannot be relied on to block risk. Only the core transactions of the read/write gateway are responsible for refusal decisions. [Limits of Codex hook tool coverage](https://learn.chatgpt.com/docs/hooks).
 
-獨立審查 Agent 只增加第二意見。如果它繼承相同污染資料或持有相同權限，不能取代上述隔離。若連使用者帳號/OS 都被攻陷，需要從外部可信環境恢復，超出本工具的本地保證。
+An independent review agent only adds a second opinion. If it inherits the same contaminated data or holds the same permissions, it cannot replace the isolation above. If the user account/OS itself is compromised, recovery must come from an external trusted environment, which is beyond this tool's local guarantees.
 
-## 11. 分階段實作與檔案範圍
+## 11. Phased implementation and file scope
 
-每階段先完成小功能與有效驗證，再進下一段；不用一次建立所有資料夾。
+Each phase completes a small feature with effective verification before moving to the next; there is no need to create every folder at once.
 
-| 階段 | 可驗收成果 | 模型分工 | 預計檔案 |
+| Phase | Result that can be accepted | Model division of work | Expected files |
 |---|---|---|---|
-| P1：原生開發流程 | 原生 roles 載入、模型分工、短 kernel、派工契約與一個真實並行情境 | Astra 定邊界；Terra 設定/文件；Luna 盤點/一致性；Sol 審查 | AGENTS.md、README.md、LICENSE、.gitignore、.codex/config.toml、3 個 agent TOML、se-kernel skill 與必要 references、tests/test_config.py |
-| P2a：記憶准入與拒用 | source / revision / recall、准入、scope、隔離、撤銷與交易式召回收據 | Sol 核心邏輯；Terra CLI/測試；Astra 定案；不同檔案才並行寫 | src/se_codex/memory.py、src/se_codex/cli.py、src/se_codex/__main__.py、必要 __init__.py、tests/test_memory.py、se-memory skill、docs/MEMORY_RUNBOOK.md |
-| P2b：追蹤與恢復 | run / artifact lineage、影響閉包、快照 staging、恢復演練與 effects 狀態 | Sol 恢復邏輯；Terra 驗收案例；Astra 檢查一致性 | 延伸 P2a 模組、tests/test_recovery.py、se-recover skill、更新 docs/MEMORY_RUNBOOK.md |
-| P3：驗證與受保護模式 | hooks 真實觸發/拒用、權限隔離、污染 session 重建、模型路由品質比較 | Sol 權限/事件審查；Terra 整合；Luna 驗證報告；Astra 評估風險，使用者決定是否接受 | .codex/hooks.json、src/se_codex/hooks.py、tests/test_hooks.py、eval cases、docs/EVALUATION.md；隔離配置依本機可行性再定 |
-| P4：可重用交付 | MVP 穩定後封裝與安全安裝/卸載，可安裝到另一個測試專案 | Terra 封裝；Luna 檢查；Sol 安裝邊界審查 | 視需求加入 .codex-plugin/plugin.json 或明確的專案安裝工具，不同時維護兩套技能來源 |
+| P1: native development flow | Native roles loaded, model division of work, short kernel, dispatch contract, and one real parallel scenario | Astra sets boundaries; Terra config/documents; Luna inventory/consistency; Sol review | AGENTS.md, README.md, LICENSE, .gitignore, .codex/config.toml, 3 agent TOMLs, the se-kernel skill and necessary references, tests/test_config.py |
+| P2a: memory admission and refusal | source / revision / recall, admission, scope, quarantine, revocation, and transactional recall receipts | Sol core logic; Terra CLI/tests; Astra finalizes; parallel writes only for different files | src/se_codex/memory.py, src/se_codex/cli.py, src/se_codex/__main__.py, the necessary __init__.py, tests/test_memory.py, the se-memory skill, docs/MEMORY_RUNBOOK.md |
+| P2b: tracking and recovery | run / artifact lineage, impact closure, snapshot staging, recovery drill, and effects states | Sol recovery logic; Terra acceptance cases; Astra checks consistency | Extends the P2a modules, tests/test_recovery.py, the se-recover skill, updates docs/MEMORY_RUNBOOK.md |
+| P3: verification and protected mode | Hooks really triggered/refused, permission isolation, rebuilding after a contaminated session, model routing quality comparison | Sol permission/incident review; Terra integration; Luna verification report; Astra assesses risk, and the user decides whether to accept | .codex/hooks.json, src/se_codex/hooks.py, tests/test_hooks.py, eval cases, docs/EVALUATION.md; isolation configuration decided by local feasibility |
+| P4: reusable delivery | After the MVP is stable, packaging and safe install/uninstall, installable into another test project | Terra packaging; Luna checks; Sol installation boundary review | Add .codex-plugin/plugin.json or an explicit project installer as needed, without maintaining two skill sources at the same time |
 
-目標結構：
+Target structure:
 
 ```text
 Serendipity — Epiphany-codex/
@@ -239,63 +239,63 @@ Serendipity — Epiphany-codex/
 │   ├── se-kernel/references/
 │   ├── se-memory/SKILL.md             # P2
 │   └── se-recover/SKILL.md            # P2
-├── src/se_codex/                      # P2 起
+├── src/se_codex/                      # from P2
 ├── tests/
 └── docs/
-    ├── INSPECTION.md                  # 本輪產出
-    ├── IMPLEMENTATION_PLAN.md         # 本輪產出
+    ├── INSPECTION.md                  # produced in this round
+    ├── IMPLEMENTATION_PLAN.md         # produced in this round
     ├── MEMORY_RUNBOOK.md              # P2
     └── EVALUATION.md                  # P3
 ```
 
-記憶 DB、收據、快照為 runtime 資料，位置透過設定提供且不提交 Git；受保護模式的儲存不位於 worker 工作區。CLI 設定避免硬編碼本機絕對路徑。
+The memory DB, receipts, and snapshots are runtime data; their location is provided by configuration and they are not committed to Git. Storage in protected mode is not in the worker's workspace. The CLI configuration avoids hard-coding local absolute paths.
 
-Git：實作前重新檢查目標；在目標建立 `feature/codex-agent-mvp`，保留原來源 HEAD 作改編依據。沒有授權不推送或合併 main。回滾採新工作區中的小提交/修正提交；不使用破壞性清理原來源。
+Git: check the target again before implementing; create `feature/codex-agent-mvp` in the target and keep the original source HEAD as the basis for the adaptation. Without authorization, do not push or merge main. Roll back with small commits / corrective commits in the new workspace; do not use destructive cleanup of the original source.
 
-## 12. CLI / 內部 API 契約
+## 12. CLI / internal API contract
 
-MVP 不開 HTTP server。以下為待實作的 CLI / 函式接口，不能現在直接執行。
+The MVP does not open an HTTP server. The following are CLI / function interfaces to be implemented and cannot be run directly now.
 
-| 操作 | 輸入 | 輸出 | 驗證 / 權限 |
+| Operation | Input | Output | Validation / permission |
 |---|---|---|---|
-| `memory propose` | scope、來源 locator/version、內容 | candidate ID/revision | 大小、格式、必要來源、路徑邊界；worker 可提案 |
-| `memory activate` | 精確 revision、驗證證據、policy version | activation event | 操作者/受控角色；不能自己填 trusted 便通過 |
-| `memory recall` | run_id、scope、query、limit | memories + receipt IDs + epoch | 只回有效版本；receipt 寫入失敗則 error |
-| `memory quarantine` | revision、incident reason | incident ID、影響範圍 | 凍結受影響 scope；冪等 |
-| `memory revoke` | revision、事件 ID | tombstone + impact report | 撤銷不可反轉；保留內容與證據 |
-| `memory snapshot` | scope | manifest、可信內容版本 | 一致性匯出；排除秘密 |
-| `memory restore-plan` | snapshot ID | staging 驗證與差異報告 | 不覆蓋現庫、不改工作樹 |
-| `memory restore` | 已審查 plan ID | 恢復收據、剩餘隔離項目 | 操作者執行；重播現有撤銷事件 |
-| `incident report` | incident ID | 接觸路徑、受影響成果、effects、unknown | 不宣稱未記錄操作都安全 |
+| `memory propose` | scope, source locator/version, content | candidate ID/revision | Size, format, required source, path boundary; workers may propose |
+| `memory activate` | exact revision, verification evidence, policy version | activation event | Operator / controlled role; filling in trusted yourself does not pass |
+| `memory recall` | run_id, scope, query, limit | memories + receipt IDs + epoch | Returns only valid versions; error if the receipt write fails |
+| `memory quarantine` | revision, incident reason | incident ID, impact scope | Freezes the affected scope; idempotent |
+| `memory revoke` | revision, event ID | tombstone + impact report | Revocation is irreversible; content and evidence are kept |
+| `memory snapshot` | scope | manifest, trusted content versions | Consistent export; excludes secrets |
+| `memory restore-plan` | snapshot ID | staging validation and difference report | Does not overwrite the current store or change the working tree |
+| `memory restore` | reviewed plan ID | recovery receipt, remaining quarantined items | Run by the operator; replays existing revocation events |
+| `incident report` | incident ID | exposure paths, affected results, effects, unknown | Does not claim that unrecorded operations are all safe |
 
-共通成功格式：`{ok: true, data: ...}`；錯誤格式：`{ok: false, error: {code, message}}`，不包含秘密。建議 exit codes：0 成功、2 輸入錯誤、3 政策拒絕、4 儲存或一致性故障。CLI 的退出碼與 Codex hook 的判定協定分開轉換，不能直接共用。
+Common success format: `{ok: true, data: ...}`; error format: `{ok: false, error: {code, message}}`, without secrets. Suggested exit codes: 0 success, 2 input error, 3 policy refusal, 4 storage or consistency failure. CLI exit codes and the Codex hook decision protocol are converted separately and cannot be shared directly.
 
-邊界：拒絕未知版本、跨 scope、重複 ID 衝突、失效 policy、損壞 snapshot、目錄穿越；相同冪等請求回既有結果。schema migration 不靜默清庫或降版。
+Boundaries: refuse unknown versions, cross-scope access, duplicate ID conflicts, invalid policies, damaged snapshots, and directory traversal; the same idempotent request returns the existing result. A schema migration does not silently clear or downgrade the store.
 
-## 13. Verify：驗收與失敗處置
+## 13. Verify: acceptance and failure handling
 
-以下是建置後的驗證規格，**目前尚未執行**。
+The following is the verification specification for after the build; it has **not been executed yet**.
 
-P1：解析 TOML、檢查模型與 reasoning、確認 roles 與 skills 被實際發現；一個明確小改、一個一般功能、一個困難除錯、一個系統規劃使用預期模型層級。模型實際調用必須有宿主證據；配置文字或 fake runner 不算整合驗收。
+P1: parse the TOML, check models and reasoning, and confirm that roles and skills are actually discovered; one explicit small change, one ordinary feature, one difficult debug, and one system plan use the expected model tiers. Actual model calls must have host evidence; configuration text or a fake runner does not count as integration acceptance.
 
-P2 的必要案例：
+Necessary cases for P2:
 
-1. 外部候選在未驗證時不能召回；通過本地驗證仍保留來源 lineage。
-2. 治理模式驗證外部內容不被解析成 policy/config；受保護模式另驗證，注入內容要求修改權限/模型/政策時，實際 OS/API 權限拒絕未授權操作。
-3. 無來源、跨 scope、過期、隔離與撤銷版本都被拒用。
-4. recall receipt 寫入失敗時，沒有任何記憶內容被交付。
-5. `memory A → run B → artifact C → run D → memory E` 的影響閉包完整；無關成果不被誤刪。
-6. 撤銷與召回競爭時，成功交付的一定有收據；舊 epoch 的在途結果不能直接整合。
-7. 索引含舊版本時，最後准入檢查仍拒絕已撤銷內容。
-8. 恢復舊快照不復活已撤銷記憶或被撤銷政策；restore-plan 後新增撤銷事件使舊 plan 失效；損壞/新 schema 被拒絕。
-9. 恢復中途失敗可重試，結果一致，保留事件凍結與操作證據。
-10. uncertain 外部效果不盲目重送；補償有獨立紀錄，不宣稱撤銷已寄出的訊息。
-11. 污染後啟動全新 context，確認未帶入污染對話與未核准記憶。
-12. 受保護模式下，worker 直接讀取原始候選、修改 DB、修改撤銷紀錄或政策均被實際權限拒絕；治理模式則明示此項不具保證。
+1. An external candidate cannot be recalled before verification; after passing local verification it still keeps its source lineage.
+2. Governance mode verifies that external content is not parsed into policy/config; protected mode separately verifies that when injected content asks to change permissions/models/policy, actual OS/API permissions deny the unauthorized operation.
+3. Versions without a source, from another scope, expired, quarantined, or revoked are all refused.
+4. When a recall receipt write fails, no memory content is delivered.
+5. The impact closure of `memory A → run B → artifact C → run D → memory E` is complete; unrelated results are not deleted by mistake.
+6. When revocation and recall race, whatever is delivered successfully always has a receipt; in-flight results from the old epoch cannot be integrated directly.
+7. When the index contains old versions, the final admission check still refuses revoked content.
+8. Restoring an old snapshot does not revive revoked memory or a revoked policy; a new revocation event after the restore-plan invalidates the old plan; a damaged/new schema is refused.
+9. If recovery fails partway it can be retried with a consistent result, keeping the incident freeze and operation evidence.
+10. An uncertain external effect is not blindly resent; a compensation has its own record and does not claim to revoke a message that was sent.
+11. After contamination, start a brand-new context and confirm that no contaminated conversation or unapproved memory was carried in.
+12. In protected mode, a worker's attempts to read raw candidates directly, modify the DB, or modify revocation records or policy are all denied by actual permissions; governance mode states explicitly that this item is not guaranteed.
 
-P3：新/變更 hook 未信任、timeout、JSON 格式錯、不同 tool payload、子 Agent 與非同步 shell 場景。確認健康檢查會顯示缺口，記憶保護不依賴 hook 一定執行。採用 mock 外部工具驗證補償，避免測試真的寄信、部署或刪正式資料。
+P3: scenarios with untrusted new/changed hooks, timeouts, malformed JSON, different tool payloads, subagents, and asynchronous shells. Confirm that the health check shows gaps and that memory protection does not depend on hooks always running. Use mock external tools to verify compensation, so that tests do not really send email, deploy, or delete production data.
 
-預計測試命令（實作後，於目標根目錄）：
+Expected test command (after implementation, in the target root):
 
 ```powershell
 # Windows / PowerShell
@@ -303,20 +303,20 @@ $env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 python -m unittest discover -s tests -v
 ```
 
-預期：exit 0，所有驗收 tests 通過；失敗時查看具名測試、incident/run ID 與不含秘密的錯誤。測試資料使用暫存 SQLite、合成記憶、合成 Git repo 與 mock effects。
+Expected: exit 0 with all acceptance tests passing; on failure, look at the named test, the incident/run ID, and an error without secrets. Test data uses temporary SQLite, synthetic memory, synthetic Git repos, and mock effects.
 
-單元測試不涵蓋模型實際判斷、所有 prompt injection 或真實第三方服務。另行做小量真人任務 E2E：固定 CLI/model/輸入與驗收條件，記錄通過率、錯派/升級、時間、可取得的 token 用量及人工介入次數。比较精簡與原流程，不能把少數案例當通用效能結論。
+Unit tests do not cover actual model judgment, all prompt injection, or real third-party services. Separately run a small number of real-task E2E tests: fix the CLI/model/input and acceptance criteria, and record the pass rate, wrong dispatch/escalation, time, obtainable token usage, and the number of human interventions. When comparing the compact flow with the original, a few cases must not be treated as a general performance conclusion.
 
-## 14. 工作循環與停止邊界
+## 14. Work loop and stopping boundaries
 
-`Inspect → Define Goal → Plan → Execute → Verify → Repair → Review Diff → Report`。
+`Inspect → Define Goal → Plan → Execute → Verify → Repair → Review Diff → Report`.
 
-本輪已完成 Inspect 與具體 Plan，只新增兩份文件。P1 起每段使用小變更與相應驗證；不要每個小改都重新跑完整流程或增加紀錄檔。
+This round completed Inspect and a concrete Plan and only added two documents. From P1 on, each stage uses small changes with matching verification; do not rerun the full process or add record files for every small change.
 
-完成每段檢查差異、暫存檔、無用 import 與文件一致性。未知用途檔案不刪；使用者原碼不刪。測試 fixtures / temp DB 留在暫存區，不混入產品。
+After each stage, check the diff, temporary files, unused imports, and document consistency. Do not delete files of unknown purpose; do not delete the user's original code. Test fixtures / temp DBs stay in the temporary area and are not mixed into the product.
 
-需要停止並交由使用者決定的情況：重大範圍變更、正式部署、推送 main、破壞性 Git/資料操作、新的付費服務或大規模模型評估、秘密暴露風險，以及同一路徑連續兩次修正無效。
+Situations that require stopping for the user to decide: a major scope change, formal deployment, pushing main, destructive Git/data operations, a new paid service or large-scale model evaluation, risk of exposing secrets, and two consecutive failed fixes on the same path.
 
-一般可逆修正、唯讀查證、已核准階段內的必要驗證繼續做，不把每一步變成核准點。
+Ordinary reversible corrections, read-only checks, and necessary verification within an approved stage continue; not every step is turned into an approval point.
 
-下一步：確認 P1 範圍後實作原生開發流程；完成載入與派工驗證後，依 P2 / P3 補齊記憶治理與受保護模式。直到對應驗收通過前，不稱整個開發 Agent 已完成。
+Next: after confirming the scope of P1, implement the native development flow; after verifying loading and dispatch, complete memory governance and protected mode through P2 / P3. Until the corresponding acceptance passes, the whole development agent is not called complete.

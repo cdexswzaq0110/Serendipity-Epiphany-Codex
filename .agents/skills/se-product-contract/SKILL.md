@@ -1,42 +1,42 @@
 ---
 name: se-product-contract
-description: 把已定義的問題轉成使用者故事、可逐條檢查的驗收條件、UX 流程與非功能需求；在技術設計與工作拆分前使用。
+description: Turns a defined problem into user stories, individually checkable acceptance criteria, UX flows and non-functional requirements. Use before technical design and work breakdown.
 ---
 
-# 產品契約
+# Product Contract
 
-## 何時用／何時不用
+## When to use it, and when not
 
-在問題與可行性足夠清楚、需要讓產品與工程對「完成」有相同判準時使用。若問題仍未定義，先做問題定義；不要在此指定內部架構或程式碼品質偏好。
+Use it when the problem and feasibility are clear enough, and product and engineering need the same test for "done". If the problem is still undefined, define it first. Do not specify internal architecture or code style here.
 
-## 步驟
+## Steps
 
-1. 將目標拆成少量使用者故事：誰、在什麼情境、要完成什麼、得到什麼價值。
-2. 畫出主要 UX 流程，包含入口、成功、失敗、空狀態、取消與恢復。
-3. 為每個故事寫可獨立判定的驗收條件：給定狀態、操作、可觀察結果。
-4. 避免「正確」「友善」「快速」等無門檻詞；需要時補數值、樣本或判定規則。
-5. 定義必要的非功能需求：效能、可用性、安全、隱私、相容性、可存取性與可觀測性；只保留會影響本輪設計者。
-6. 列出範圍外、相依、假設與未決問題，指定誰決定。
-7. 逐條走查驗收條件，確認另一個人或程式能在不猜意圖的情況下判定。
+1. Break the goal into a few user stories: who, in what situation, wants to do what, and what they gain.
+2. Map the main UX flow, including entry, success, failure, empty state, cancellation and recovery.
+3. Write acceptance criteria for each story that can be judged independently: given a state, an action and an observable result.
+4. Avoid words without a threshold, such as "correct", "friendly" or "fast". Add a number, a sample or a rule.
+5. Define the non-functional requirements that affect this round's design: performance, availability, security, privacy, compatibility, accessibility, observability. Leave out the rest.
+6. List what is out of scope, dependencies, assumptions and open questions, and say who decides each.
+7. Walk through every criterion. Another person or program must be able to judge it without guessing the intent.
 
-## 輸出要回答的問題
+## Questions the output must answer
 
-- 哪些使用者故事構成本輪價值？
-- 使用者從入口到成功、失敗與恢復如何走？
-- 每條驗收條件如何被觀察與判定？
-- 哪些非功能需求會改變方案？
-- 範圍外、相依、假設與未決事項是什麼？
+- Which user stories make up the value of this round?
+- How does the user get from entry to success, failure and recovery?
+- How is each acceptance criterion observed and judged?
+- Which non-functional requirements would change the solution?
+- What is out of scope, depended on, assumed or undecided?
 
-## 驗證
+## Verification
 
-- 每個故事至少有一條可檢查的驗收條件。
-- 每條條件只有一個清楚結果，且不依賴「看起來合理」。
-- UX 的失敗與空狀態沒有被 happy path 吞掉。
-- 非功能需求有門檻或明確判定方式。
+- Every story has at least one checkable acceptance criterion.
+- Every criterion has one clear result and does not rely on "looks reasonable".
+- The failure and empty states are not swallowed by the happy path.
+- Every non-functional requirement has a threshold or an explicit way to judge it.
 
-## 反模式
+## Anti-patterns
 
-- 把實作任務當使用者故事。
-- 驗收條件重述需求但無法執行檢查。
-- 在契約中偷渡尚未決定的技術方案。
-- 一開始窮舉所有邊界，讓 MVP 無法前進。
+- Writing implementation tasks as user stories.
+- Criteria that restate the requirement but cannot be checked.
+- Smuggling an undecided technical choice into the contract.
+- Listing every edge case up front, so the MVP cannot move.

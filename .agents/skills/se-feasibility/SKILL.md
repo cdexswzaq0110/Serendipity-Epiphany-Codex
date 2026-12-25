@@ -1,45 +1,45 @@
 ---
 name: se-feasibility
-description: 評估技術、資料、AI 必要性、時程、成本、風險與安全並給出有前提的做或不做結論；在投入設計或實作前使用。
+description: Assesses technology, data, whether AI is needed, schedule, cost, risk and security, then gives a conditional go or no-go. Use before committing to design or implementation.
 ---
 
-# 可行性評估
+# Feasibility Assessment
 
-## 何時用／何時不用
+## When to use it, and when not
 
-在想法成形但尚未投入、存在昂貴或不可逆假設時使用。已經明確核准且只需照契約實作時不用；它不是架構設計，也不是用模糊風險拖延小型可逆實驗。
+Use it when an idea has taken shape, nothing has been committed yet and some assumptions are expensive or irreversible. Skip it when the work is approved and only needs building to contract. It is not architecture design, and it is not a way to stall a small reversible experiment with vague risks.
 
-## 步驟
+## Steps
 
-1. 重述目標、範圍、限制與決策期限。
-2. 分別檢查技術能力、整合點、資料來源／品質／權利、時程、人力與金錢成本。
-3. 問「AI 是否真的必要」：規則、搜尋、統計或人工流程能否以更低成本達標；若用 AI，定義錯誤容忍度與評估方式。
-4. 檢查安全、隱私、法規、供應商鎖定、營運與維護風險。
-5. 對關鍵假設提出最小、限時、可判定的驗證；區分已確認與推論。
-6. 比較維持現狀、縮小方案與原方案的價值／成本。
-7. 收斂為「做／調整後再做／不做」，並列出結論成立的前提與失效條件。
+1. Restate the goal, scope, constraints and decision deadline.
+2. Check separately: technical capability, integration points, data source, quality and rights, schedule, people and money.
+3. Ask whether AI is really needed. Could rules, search, statistics or a manual process reach the target for less? If AI is used, define the error tolerance and how it will be evaluated.
+4. Check security, privacy, regulation, vendor lock-in, operations and maintenance.
+5. For each key assumption, propose the smallest time-boxed test with a clear verdict. Separate what is confirmed from what is inferred.
+6. Compare value and cost for three options: do nothing, a smaller version, and the original plan.
+7. Conclude with **go**, **go after changes** or **no-go**, plus the conditions the conclusion depends on and what would overturn it.
 
-## 輸出要回答的問題
+## Questions the output must answer
 
-- 技術與資料是否足以達成目標？缺口如何驗證？
-- AI 是否必要，較簡單替代方案為何？
-- 時程、成本、安全與營運風險是否可接受？
-- 建議是做、調整後再做或不做？
-- 建議依賴哪些前提，什麼證據會改變它？
+- Are the technology and data good enough? How will the gaps be checked?
+- Is AI necessary? What is the simpler alternative?
+- Are schedule, cost, security and operational risk acceptable?
+- Is the recommendation go, go after changes or no-go?
+- What does it depend on, and what evidence would change it?
 
-## 驗證
+## Verification
 
-- 每個高風險項目都有證據、責任人或最小驗證方法。
-- 結論只在列出的前提內成立，沒有把未知寫成肯定。
-- 至少比較一個較小替代方案與不做的成本。
+- Every high risk has evidence, an owner or a smallest test.
+- The conclusion holds only under the listed conditions, and no unknown is written as a certainty.
+- At least one smaller alternative and the cost of doing nothing were compared.
 
-## 完整做法
+## Full procedure
 
-原 v1 的完整可行性報告流程：讀 [references/v1-feasibility.md](references/v1-feasibility.md)。
+For probability bands, judgement rules and a report template, read [references/v1-feasibility.md](references/v1-feasibility.md).
 
-## 反模式
+## Anti-patterns
 
-- 用「技術上做得到」取代產品可行性。
-- 因為流行而預設需要 AI。
-- 列風險但不給決策與前提。
-- 用完整 production 治理卡住可逆的 MVP 實驗。
+- Letting "technically possible" stand in for product feasibility.
+- Assuming AI is needed because it is popular.
+- Listing risks without a decision or its conditions.
+- Blocking a reversible MVP experiment with full production governance.

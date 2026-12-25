@@ -1,120 +1,113 @@
-# Stage 3–5：實體、API、High-Level Design
+# Stages 3-5: Entities, API, High-level Design
 
-走到 Stage 3 才讀這一份。Stage 0–2 與 Stage 6 之後留在 `SKILL.md`。
+## Stage 3: Core entities and invariants
 
----
+Get the data structures right first. A good one removes special cases that code would otherwise have to handle.
 
-## Stage 3 — 核心實體與不變量
+### Choose 3-6 core entities
 
-**先資料結構，再寫程式。用好的資料結構消掉特殊情況。**
+Something is an entity if it has its own lifecycle, is queried on its own and has rules of its own. Otherwise it is a field on another entity.
 
-### 挑 3–6 個 Core Entity
+### Answer these for each entity
 
-判準：有獨立生命週期 ∧ 會被獨立查詢 ∧ 有自己的不變量。只是另一個 Entity 的屬性 → 變成欄位。
+1. What is it? Key fields and types.
+2. Where does it come from? User input, an external system or generated.
+3. Who consumes it downstream?
+4. Which component is the source of truth?
+5. Who modifies it? One writer, or several competing?
+6. What is its lifecycle, and how long is it kept?
+7. What states can it be in?
+8. Is any of it duplicated elsewhere, and what does that cost?
+9. Is there a special case that a different structure would remove?
 
-### 每個 Entity 回答九問
+In the document, put questions 1, 4, 5 and 6 in the table. Mention the others only where the answer affects the design.
 
-```
-1 資料是什麼        欄位、型別
-2 從哪裡來          使用者輸入 / 外部系統 / 系統產生
-3 流到哪裡          哪些下游會消費
-4 誰擁有            哪個服務是 source of truth
-5 誰修改            單一 writer 還是多方競爭
-6 生命週期          建立 → … → 終止；保留多久
-7 狀態轉換          畫出最小狀態機
-8 有沒有重複資料    是否反正規化，代價是什麼
-9 有沒有可以消掉的特殊情況
-```
+### Write the invariants
 
-### 寫出不變量 ← 這一步決定後面的一致性設計
-
-格式：`<在什麼範圍內>，<什麼條件>必須永遠成立`
+These decide the consistency design later. Format: `Within <scope>, <condition> must always hold`.
 
 ```
-同一個 home_id + date，最多只能有一筆 confirmed booking
-同一台 av_id，最多只能有一筆 status IN ('ASSIGNED','IN_PROGRESS') 的 ride
-同一個 chat_id 內，message_id 必須單調遞增
-帳戶餘額必須 >= 0
-同一個 (alert_id, version, device_id) 最多只能推播一次
+Within one home_id and date, there is at most one confirmed booking.
+Within one vehicle_id, there is at most one trip in ASSIGNED or IN_PROGRESS.
+Within one chat_id, message_id strictly increases.
+Within one account, balance >= 0.
+Within one (alert_id, version, device_id), at most one notification is recorded as sent.
 ```
 
-**每一條 invariant 都要在 Stage 7 對應到一個具體的保護機制**：unique constraint / CHECK / atomic update / row lock / single-writer ownership。
+Every invariant must map to a concrete protection in Stage 7: unique constraint, exclusion constraint, CHECK, conditional update, row lock or single-writer ownership.
 
-### 有狀態的 Entity 一定要畫最小狀態機
+Be careful with promises about the outside world. "Recorded as sent once" can be enforced in your database. "Delivered exactly once" by a third party usually cannot.
+
+### Draw a state machine for every stateful entity
+
+For an entity with only two states, one line of text is enough.
 
 ```
-Booking:  CREATED → RESERVED(+expiration) → PAID → COMPLETED
-                         ↓                    ↓
-                     EXPIRED              CANCELLED
+CREATED -> RESERVED (expires_at) -> PAID -> COMPLETED
+               |                     |
+               v                     v
+            EXPIRED              CANCELLED
 ```
 
-**Terminal state 一定要明確定義**——polling、重試、DLQ 都依賴它。
+Mark the terminal states. Polling, retries and dead-letter handling depend on them. Also state who triggers each time-based transition, and what happens if an event arrives after a terminal state, such as a payment that succeeds after the reservation expired (see "Late success" in `deep-dive-patterns.md`).
 
----
+## Stage 4: API contract
 
-## Stage 4 — API 契約
+### Start from the caller
 
-### 先分清楚 caller
-
-| Caller | 重視什麼 | 建議風格 |
+| Caller | Cares about | Default |
 |---|---|---|
-| External client | 穩定、相容、好 debug | **REST**（預設） |
-| 前端需組合多資源、欄位需求變動快 | 減少 over／under-fetching | GraphQL（+ N+1、complexity、field auth 的成本） |
-| Internal service | 型別契約、低延遲、吞吐 | **gRPC** |
-| Admin／operator | 權限與 audit trail | REST + 嚴格 RBAC + audit log |
-| Webhook | 重試、冪等、簽章 | REST + HMAC signature + event_id |
+| External client | Stability, compatibility, easy debugging | REST |
+| Frontend combining many resources | Avoiding over- and under-fetching | GraphQL, if its costs (N+1 queries, query complexity limits, field-level authorization) are worth it |
+| Internal service | Typed contracts, low latency | gRPC, or REST if the team already runs it |
+| Admin or operator | Permissions, audit trail | REST with strict role checks and an audit log |
+| Webhook receiver | Retries, deduplication, authenticity | REST with a signature and an event ID |
 
-清楚的資源生命週期 → REST。否則（`MatchDriver()`、`ScoreFeed()`）→ RPC 或明確的 command endpoint，**不要硬塞成奇怪的 resource**。
+If the operation is a command and not a resource (`matchDriver`, `scoreFeed`), use an explicit command endpoint. Do not force it into a strange resource.
 
-### 九項 Checklist（掃過一遍就很完整）
+### Nine-point check
 
-```
-□ Resource       主要資源是什麼？URL 反映 domain model 嗎？
-□ Action         CRUD 還是 command？
-□ Consistency    建立後立即可讀嗎？查詢是 eventually consistent 嗎？
-□ Idempotency    重試 POST 會重複建立嗎？需要 Idempotency-Key 嗎？
-□ Pagination     offset 還是 cursor？（持續新增／排序會變 → cursor）
-□ Versioning     破壞性變更怎麼處理？
-□ Security       誰可以呼叫？token scope、RBAC、ABAC、mTLS？
-□ Rate limit     per user / IP / API key / tenant / endpoint？
-□ Observability  request id、latency、error rate、audit log？
-```
+| Point | Question |
+|---|---|
+| Resource | What is the main resource? Does the URL reflect the domain? |
+| Action | CRUD or command? |
+| Consistency | Is a new item readable immediately? |
+| Idempotency | Does retrying a POST create a duplicate? Is an `Idempotency-Key` needed? |
+| Pagination | Offset or cursor? Use a cursor when items are added or reordered while paging |
+| Versioning | How are breaking changes shipped? |
+| Security | Who may call it? Scopes, roles, ownership checks? |
+| Rate limit | Per user, IP, key, tenant or endpoint? |
+| Observability | Request ID, latency, error rate, audit log? |
 
-### 長任務一定用 202 模式
+### Tasks too long for one request
+
+Return `202` and a job to poll:
 
 ```http
-POST /v1/qr-codes  → 202 Accepted, Location: /v1/jobs/job_123
-GET  /v1/jobs/job_123 → { status, progress, result_ref }
+POST /v1/reports        -> 202 Accepted
+                           Location: /v1/jobs/job_123
+GET  /v1/jobs/job_123   -> { "status": "running", "progress": 40, "result_url": null }
 ```
 
----
+## Stage 5: High-level design
 
-## Stage 5 — High-Level Design
-
-**目標：畫出一條 request 的完整旅程，先能跑再說。不要在這裡追求完美。**
-
-從 Client-Server 那條線開始逐步加層：
+Goal: one complete request journey that works. Start with the first line and add a layer only when an estimate or requirement calls for it.
 
 ```
-① Client → API Server → Database        （先能跑）
-② + API Gateway / Load Balancer         （入口治理）
-③ + Cache                               （若 S2 判斷瓶頸在讀）
-④ + Queue + Worker                      （若有可延遲的工作）
-⑤ + Object Storage + CDN                （若有大型二進位）
-⑥ + Search / Analytics read model       （若有搜尋或分析需求）
+1. Client -> API server -> Database        it works
+2. + Load balancer / API gateway           more than one server, entry control
+3. + Cache                                 Stage 2 says reads are the bottleneck
+4. + Queue + worker                        some work can happen later
+5. + Object storage + CDN                  large binary files
+6. + Search or analytics read model        relevance search or heavy aggregation
 ```
 
-**一條 FR = 一段編號流程。** 這是最容易講清楚的格式。
+Write **one numbered flow per functional requirement**. Include the main failure branch for each critical write.
 
-**每一層標註「為什麼在這裡」**，而且產出表格的第三欄不能空：
+Then justify each component. The third column may not be empty:
 
-| 元件 | 解決什麼問題 | **引入什麼新問題** |
+| Component | Problem it solves | New problem it introduces |
 |---|---|---|
-| Cache | redirect path 每次打 DB 的 latency | stale data、stampede、hot key、cache down 時 DB 沒保護 |
-| Queue | matching 失敗不該影響主服務 availability | 重複消費、積壓、DLQ、順序 |
-| Sharding | 單機容量上限 | cross-shard query、resharding、hot shard |
-
-> **第三欄是資深與初級的分野。**
-
----
-
+| Cache | Repeated reads hit the database | Stale data, stampedes, hot keys, an unprotected database when the cache is down |
+| Queue | A slow downstream blocks the main path | Duplicate delivery, backlog, dead letters, ordering |
+| Sharding | One machine's capacity limit | Cross-shard queries, resharding, hot shards |
