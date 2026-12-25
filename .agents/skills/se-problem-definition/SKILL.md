@@ -1,42 +1,42 @@
 ---
 name: se-problem-definition
-description: Define the problem, target users, scope, success metrics, and assumptions to confirm. Use while an idea is still vague or before handing it downstream.
+description: Defines the problem, target users, scope, success metrics and open assumptions. Use when an idea is still vague, or before handing an idea to anyone downstream.
 ---
 
-# Problem definition
+# Problem Definition
 
-## When to use / when not to use
+## When to use it, and when not
 
-Use this to converge an idea into a verifiable problem, or when the team understands the users, scope, or success differently. If a valid contract already fixes the problem and scope, go straight to feasibility or the product contract. Do not use it to design architecture or to implement.
+Use it to turn an idea into a problem that can be verified, or when the team disagrees about users, scope or success. If a valid contract already fixes the problem and scope, go straight to feasibility or the product contract. Do not use it to design architecture or write code.
 
 ## Steps
 
-1. State in one sentence the current pain, who is affected, and the observable consequence. Look up the facts that can be obtained first; do not push the investigation back onto the user.
-2. Identify the primary user, the usage context, the current alternative, and the most painful friction.
-3. List "in scope" and "out of scope" separately, and flag any boundary gap that would cause rework.
-4. Define measurable success metrics, the baseline, the target value, and the observation period. Mark unknowns as unknown.
-5. List the assumptions, the state of their evidence, the impact if they fail, and the smallest way to verify them.
-6. Ask only questions that would change the output. Start with those where a wrong answer causes rework, and ask for no more than three human decisions per round.
-7. Have the user confirm the problem and scope, then hand over to feasibility or the product contract.
+1. State the current pain, who feels it and its observable consequence in one sentence. Look up the facts you can reach first; do not hand the research back to the user.
+2. Name the primary user, the situation, the current workaround and the worst point of friction.
+3. List what is in and what is out, and mark any gap in the boundary that would cause rework.
+4. Define measurable success metrics with a baseline, target and observation period. If a value is unknown, write "unknown".
+5. List assumptions with their evidence status, the impact if they are wrong and the smallest way to check each one.
+6. Ask only questions whose answers change the output, starting with the ones that cause rework if wrong. At most three human decisions per round.
+7. Have the user confirm the problem and scope before handing over to feasibility or the product contract.
 
 ## Questions the output must answer
 
-- What is the real problem to solve, and what is the evidence?
-- Who is affected, in what context, and what is the current alternative?
-- What will and will not be done in this round?
-- How is success measured, and what are the baseline and target?
-- Which items are assumptions, unknowns, or questions waiting for the user?
+- What is the real problem, and what is the evidence?
+- Who is affected, in what situation, and what do they do today?
+- What is in this round, and what is not?
+- How is success measured? What are the baseline and target?
+- Which items are assumptions, unknowns or questions for the user?
 
 ## Verification
 
-- The problem statement describes an outcome, not a presumed solution.
-- Every success metric has an observable measurement method.
-- The scope includes both what is in and what is out, and no key assumption is disguised as fact.
-- For every question, you can point to the part of the output that a different answer would change.
+- The problem statement describes an outcome, not a preset solution.
+- Every success metric has an observable way to measure it.
+- Scope says both what is in and what is out, and no key assumption is dressed up as fact.
+- For every question, you can say which part of the output a different answer would change.
 
 ## Anti-patterns
 
-- Choosing the technology first and working backwards to the problem.
-- Treating "improve the experience" as a success criterion although it cannot be measured.
-- Asking the user for facts that can be found in the codebase or environment.
-- Interrogating the user with many questions that do not affect decisions, for the sake of completeness.
+- Choosing the technology first and working back to a problem.
+- Treating "improve the experience" as a success criterion.
+- Asking the user for facts the codebase or environment already shows.
+- Interrogating the user about everything for the sake of completeness.

@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- English edition: the README, `docs/`, the nine core skills, and the output of `scripts/sync_skills.py` are now in English. The Traditional Chinese README is kept as `README.zh-TW.md`.
-- `.agents/skills/manifest.json` records the translation and the hash of each original file. `sync_skills.py install` refuses to overwrite a translated destination unless `--replace-translation` is given.
+- English edition: the README, `docs/`, and the output of `scripts/sync_skills.py` are now in English. The Traditional Chinese README is kept as `README.zh-TW.md`.
+- Skills synchronized to SE 3.0.0 (`0712a40`), the English version of the bundle. This is more than a translation: upstream also rewrote parts of the reference files, mostly in `se-technical-design`.
+- The installer also copies `README.*.md`, so the language link works in installed copies.
 
 ## 0.4.1 - 2026-12-01
 

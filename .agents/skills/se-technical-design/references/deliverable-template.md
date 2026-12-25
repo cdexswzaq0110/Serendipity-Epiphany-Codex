@@ -1,127 +1,123 @@
-# System Design Document Template (Stage 9 deliverable)
+# Stage 9: Document Template
 
-Ten fixed sections. **Section 9 is where the value of this document lies**: a design document without a trade-off summary is just a caption for an architecture diagram.
+Ten sections, always in this order. Remove the guidance in parentheses. If a section does not apply, keep the heading and say why in one line.
+
+Match length to the problem: about 1,500 words for a small internal tool, 3,000-4,000 for a typical product feature or service, more only for a platform. Do not pad.
+
+**Write each protection once.** Explain it fully where it matters most, usually a deep dive, and refer to it elsewhere by name, such as "exclusion constraint, see deep dive 1".
 
 ---
 
 ```markdown
-# <System name> System Design Document
+# <System name>: System Design
 
-- Author / date / version
-- Status: draft / reviewed / final
+- Status: Draft
+- Date:
+
+**Summary.** (3-5 sentences: what it does, the first bottleneck, the key decision and what it costs.)
 
 ## 1. Requirements
 
-### 1.1 Functional Requirements
-1. Users should be able to <verb> <noun>, <constraint>
-(3–5 items; real work may have more, but mark P0/P1/P2)
+### 1.1 Functional requirements
+1. Users can <verb> <noun>, <constraint>
 
-### 1.2 Non-Functional Requirements
-| Aspect | Target | How it is measured |
-|---|---|---|
-| Availability | | |
-| Latency | p95 / p99 | |
-| Consistency | Which paths need which guarantees | |
-| Scale | | |
-
-### 1.3 Out of Scope
-- (write down explicitly what will not be done)
-
-### 1.4 Assumptions and items to confirm
-| Question | My assumption | Impact if the assumption is wrong | Evidence grade |
+### 1.2 Non-functional requirements
+| Aspect | Target | How it is measured | Label |
 |---|---|---|---|
+| Availability | | | |
+| Latency (p95 or p99) | | | |
+| Consistency | (by path) | | |
+| Scale | | | |
 
-## 2. Scale estimation
+### 1.3 Constraints and out of scope
+(what must be kept: team, existing systems, technology already in use. Then what this version will not do)
 
-- Average QPS: ___, peak QPS: ___ (read/write ratio ___)
-- Data volume: ___ / day, retained for ___ → total ___
-- Latency budget: ___ ms (p95), broken down as follows ...
+### 1.4 Assumptions to confirm
+| Assumption | If it is wrong |
+|---|---|
 
-**First bottleneck hypothesis**
-> I judge that the first bottleneck of this system is in ______, because ______.
-> So my design handles this layer first and starts with the simplest approach for the others.
+## 2. Capacity estimate
 
-## 3. Core entities and data model
+| Quantity | Calculation | Result | Label |
+|---|---|---|---|
+| Average and peak reads per second | | | |
+| Average and peak writes per second | | | |
+| Data volume over the retention period | | | |
 
-### Core Entities
-| Entity | Main fields | Source of truth | Who modifies it | Lifecycle |
+Latency budget: (breakdown)
+
+> The first bottleneck in this system is most likely ___, because ___.
+
+## 3. Entities and data model
+
+| Entity | Key fields | Source of truth | Modified by | Lifecycle |
 |---|---|---|---|---|
 
 ### Invariants
-1. <Within what scope>, <what condition> must always hold (see §7 for the protection mechanism)
+- I1. Within <scope>, <condition> must always hold.
 
-### State machine
-(one for each stateful Entity; terminal states must be explicit)
+### State machines
 
-## 4. API design
+## 4. API
 
-### External API
-(annotate each endpoint with: idempotency, pagination method, rate limit dimension)
+(Endpoints with request, response, important errors and idempotency.)
 
-### Internal API (if any)
-
-### Results of the nine-item checklist
-| Item | Decision |
+| Point | Decision |
 |---|---|
-| Resource / Action / Consistency / Idempotency / Pagination / Versioning / Security / Rate limit / Observability | |
+(all nine points)
 
-## 5. Architecture overview
+## 5. High-level design
 
-### Architecture diagram (a text version is fine)
+### Diagram
 
-### Flow for each FR
-(one FR = one numbered flow)
+### Flows
+(one numbered flow per functional requirement, with the main failure branch)
 
 ### Why each component exists
-| Component | What problem it solves | **What new problem it introduces** |
+| Component | Problem it solves | New problem it introduces |
 |---|---|---|
 
-## 6. Deep Dives
+## 6. Deep dives
+(2-3, each with Problem, Options, Choice, Cost, How to verify)
 
-(2–3 of them, each with five parts: problem / option comparison / choice and reason / cost / how to verify)
+## 7. Data layer
 
-## 7. Data layer decisions
+### Storage
+| Data | Store | Why | Access pattern |
+|---|---|---|---|
 
-### Where to store it
-| Data | Stored where | Why | Access pattern |
+### Splitting
+### Replication
+### Consistency by path
+| Path | Effect of stale data | Guarantee | Protection |
+|---|---|---|---|
 
-### How to partition it (Partitioning / Sharding)
-(Is it really needed? The three shard key conditions + whether strongly consistent operations can stay in a single shard)
-
-### How to replicate it (Replication)
-(architecture choice + synchronization strategy + how Read-After-Write is handled)
-
-### How to keep it consistent (Consistency)
-| Path | Consequence of reading stale data | Choice | Protection mechanism |
-
-### Invariant → protection mechanism
-| Invariant (§3) | Protection mechanism |
-|---|---|
+### Invariants to protections
+| Invariant | Protection | What the loser of a race sees |
+|---|---|---|
 
 ## 8. Resilience and observability
 
-(checklist results + key metrics and alert thresholds)
+(Decisions from the checklist, then what does not apply and why.)
 
-| Metric | Threshold | Who is alerted | On the symptom or on the cause |
+| Metric | Threshold | Who is alerted | What they do |
 |---|---|---|---|
 
-## 9. Trade-off summary  ← this section is where the value of the document lies
+## 9. Trade-offs
 
-| Decision | Choice | What was given up | When to re-evaluate |
+| Decision | Chosen | Given up | Revisit when |
 |---|---|---|---|
 
-## 10. Risks and what is not covered
-
+## 10. Risks and next steps
+- Known risks: (include anything here that was not run or tested)
+- Obligations to check with a specialist: (regulated data, or "none identified")
 - Not covered in this version:
-- Known risks:
 - Next steps:
 ```
 
 ---
 
-## Writing reminders
+## Writing notes
 
-- **Give every conclusion an evidence grade** (`rules/evidence-grades.md`): an estimated number is **inferred**; only a load-test number is **confirmed**. Writing estimates as if they were measurements is the easiest mistake to make in this document.
-- **Register**: §1 uses L1 business language, §3–§8 use L3 engineering language, and §2 and §9 are the L2 bridge (`rules/register.md`).
-- **Section 10 is not a disclaimer**; it is a map for the person taking over. Writing "known risks: none" usually means nobody thought it through.
-- Do not write secrets, API keys, personal data, or real endpoints into the document.
+- Section 1 is for everyone: business language, and no product or framework names except as given constraints. Sections 3-8 are for engineers: exact fields, status codes and constraints. Sections 2 and 9 connect the two, so explain what each number or choice means for the business.
+- Section 10 is a map for whoever takes over. "Known risks: none" usually means nobody looked.

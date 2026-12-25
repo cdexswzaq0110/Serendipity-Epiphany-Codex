@@ -1,31 +1,64 @@
-# Deep Dive Pattern Library
+# Stage 6: Deep Dive Patterns
 
-After choosing 2–3 bottlenecks, look here for the matching patterns and combinations that can be applied directly.
+Choose the bottleneck first, then look here for the pattern. Do not choose a pattern because it is listed.
 
----
+## Symptom to pattern
 
-### Symptom → pattern
-
-| Symptom | Pattern to apply |
+| Symptom | Pattern |
 |---|---|
-| The same answer is requested too many times | Scaling Reads: index → query shape → denormalize → replica → cache → CDN |
-| Too many state changes, each needing different guarantees | Scaling Writes: split writes into four classes with different pipelines |
-| A request cannot finish within the HTTP timeout | Long Running Tasks: Job/JobRun + Watcher + Queue + Worker |
-| The bytes are large but queries are on metadata | Large Blobs: split into five paths + presigned URL + multipart |
-| Clients must learn quickly that data has changed | Real-time Updates: two hops |
-| Relevance ranking is needed rather than exact matching | Search: CDC indexing pipeline + BM25 + boosting |
-| Extracting insight from raw events | Data Pipeline: batch vs stream + CDC / fan-out / enrichment |
-| An LLM needs authoritative / live / proprietary knowledge | RAG: ingestion → hybrid retrieval → rerank → grounded generation |
-| Many people compete for the same limited resource | Contention: atomic update → row lock → OCC → reservation mechanism |
-| Traffic exceeds the system's limit | Overload Protection: six layers of protection |
-| External dependencies are unreliable | Reliable Delivery: timeout → retry → idempotency → backoff+jitter → failover → fallback |
+| The same answer is requested over and over | **Scale reads,** in this order: index, query shape, denormalize, replica, cache, CDN |
+| Many state changes that need different guarantees | **Scale writes:** sort them into the four classes below and give each its own path |
+| Work does not fit in one HTTP request | **Long-running tasks:** job record, queue, workers, and a watcher that recovers stuck jobs |
+| Large files, but queries only need metadata | **Blobs:** metadata in the database, bytes in object storage, presigned URLs, multipart upload |
+| Clients must learn of changes quickly | **Real-time updates.** Two separate hops: source to server (pub/sub) and server to client (polling, SSE, WebSocket) |
+| Ranking by relevance, not exact match | **Search:** change capture into a search index, relevance ranking, boosting |
+| Insight from raw events | **Data pipeline:** batch or stream, enrichment, pre-aggregated tables |
+| An LLM needs authoritative or private knowledge | **Retrieval:** ingestion, hybrid retrieval, reranking, answers that cite sources |
+| Many users want one limited resource | **Contention,** simplest first: conditional update, row lock, optimistic concurrency, reservation with expiry |
+| Traffic exceeds the limit | **Overload protection:** see the overload section of `resilience-checklist.md` |
+| An external dependency is unreliable | **Reliable delivery:** timeout, retry, idempotency, backoff with jitter, failover, fallback. First settle the question below: at least once or at most once? |
+| A reply arrives after the state has moved on | **Late success:** see below |
 
+### Four classes of write
 
-### Three ready-made combinations
+| Class | Example | Path |
+|---|---|---|
+| Must be correct now | Payment, seat booking | Synchronous transaction, as short as possible |
+| Must not be lost, may be late | Confirmation email, invoice | Saved in the same transaction (outbox), then a queue |
+| High volume, some loss acceptable | Views, clicks, telemetry | Buffered and batched |
+| Derived from other data | Counters, search index, feeds | Rebuilt asynchronously from the source of truth |
 
-| System type | Three Deep Dives |
-|---|---|
-| **A Read-heavy** | ① How to make the read path fast (index → cache → CDN + hot key) ② Cache consistency (TTL + invalidation + versioned key) ③ How to scale (stateless + replica + when sharding is finally needed) |
-| **B Resource contention** | ① How to avoid double booking (logical availability / atomic update / unique constraint) ② User experience under concurrency (a reservation mechanism shrinks the contention window from minutes to milliseconds) ③ Not dropping requests at peak (queue + backpressure) |
-| **C High-throughput events** | ① How to absorb writes (four classes + partition key + hot partition) ② How to aggregate quickly (OLAP + batch vs stream + materialized view) ③ How to avoid duplicates and losses (at-least-once + idempotency + deduplication table) |
+### At least once or at most once?
 
+After a timeout you do not know whether the other side acted. Decide what is worse, a duplicate or a miss, **before** choosing a retry policy:
+
+| Worse outcome | Policy | What it costs |
+|---|---|---|
+| **A miss** (an order never reaches the warehouse) | Retry until confirmed; the receiver deduplicates by key | Duplicates, unless the receiver is idempotent |
+| **A duplicate** (paying twice, sending the same reminder twice) | Save the attempt before calling. After an unclear result, **do not resend**. Look up the status, or hand it to a person | Some misses, which someone must be able to see |
+
+If the provider accepts an idempotency key or offers a status lookup, use it. Then a retry is safe and most of the trade-off disappears. If it offers neither, no design gives exactly once; say so plainly.
+
+### Late success
+
+A payment is confirmed after its reservation expired. Choose one and write it into the state machine:
+
+- **Authorize first, capture later.** Capture only if the reservation is still valid, otherwise release the authorization. Preferred when the provider supports it.
+- **Try to reserve again.** If the item is still free, complete the order. If not, refund automatically.
+- **Make the reservation outlast the payment window,** including the provider's longest delay, and keep the refund path as a fallback.
+
+## Ready-made sets
+
+Use these as a starting point when the system clearly fits one type. Drop any item your estimates do not justify.
+
+| Type | Deep dive 1 | Deep dive 2 | Deep dive 3 |
+|---|---|---|---|
+| **Read-heavy** | Fast read path: index, cache, CDN, hot keys | Cache correctness: expiry, invalidation, versioned keys | Growth: stateless servers, replicas, when sharding becomes necessary |
+| **Resource competition** | Preventing double booking: conditional update, unique or exclusion constraint | User experience under contention: a reservation with expiry, so the lock is held for milliseconds while the user takes minutes | Surviving the opening spike: a waiting room (sizing in `estimation-tables.md`), queue, backpressure |
+| **High-volume events** | Absorbing writes: write classes, partition key, hot partitions | Fast aggregation: columnar store, batch or stream, materialized views | No loss, no double counting: at-least-once delivery, idempotent consumers, deduplication |
+
+## What makes a deep dive convincing
+
+- The problem includes a timeline: "At t=0 both requests read `available`. At t=8 ms both write `booked`."
+- The rejected option fails for a reason specific to this system, such as "holding a row lock while the user pays keeps it for up to 5 minutes".
+- The verification step names a metric, a threshold and what to do when it is crossed.

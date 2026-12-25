@@ -1,45 +1,65 @@
-# Stage 7: Data Layer Decisions
+# Stage 7: Data Layer
 
-All four questions **must be answered**. Read this document only when you reach Stage 7.
+Answer all four questions.
 
----
+## 1. Where is it stored?
 
-### ① Where to store it
+For each kind of data: transactional or analytical? What shape? How is it read?
 
-For each kind of data, ask: OLTP or OLAP? What shape is the data? What is the access pattern?
-
-| Data | Stored where | Why | Access pattern |
+| Data | Store | Why | Access pattern |
 |---|---|---|---|
 
-### ② How to partition it
+Default to one relational database until an access pattern rules it out.
 
-**First ask: is sharding really needed?** Data volume < a few TB and QPS in the thousands → tune indexes / cache / read replicas first. Consider sharding only when approaching ~50 TiB, writes > 10k TPS, uncached reads must be < 5 ms, or cross-region deployment is needed.
+## 2. How is it split?
 
-Three conditions for a shard key plus one extra check: high cardinality · even distribution · aligned with query patterns · **whether strongly consistent operations can stay in a single shard** (the most important).
+**First ask whether it needs splitting at all.** Up to a few terabytes and a few thousand transactions per second, tune indexes, caching, replicas and table partitioning first.
 
-⚠️ Different data models can have different shard keys.
+Consider sharding when tuning is exhausted and one of these holds: the data no longer fits comfortably on one node, sustained writes exceed what one primary can take (benchmark it; often around 10k transactions per second), or data must live in several regions.
 
-### ③ How to replicate it
+A shard key needs:
 
-Read-heavy, write-light → Single-Leader + read replicas. Multi-DC writes / collaborative editing → Multi-Leader + conflict resolution. Highly available writes with acceptable eventual consistency → Leaderless quorum.
+- many distinct values
+- even distribution
+- alignment with the main query
+- **operations that need strong consistency stay inside one shard.** This is the most important one
 
-Finance / inventory → semi-synchronous. General → asynchronous + handling of the three replication lag problems.
+Different kinds of data can use different shard keys.
 
-**Must answer: how is Read-After-Write handled?** Read your own data from the primary / track the LSN / a brief window of reading from the primary.
+If you decide not to shard, say so and write the trigger that would reopen the question.
 
-### ④ How to keep it consistent
+## 3. How is it replicated?
 
-**Break the system into paths and decide one by one.** This is the third of the seven iron rules put into practice:
+| Situation | Choice | Watch out for |
+|---|---|---|
+| Most systems, more reads than writes | Single leader with read replicas | Replication lag |
+| Writes in several regions, collaborative editing | Multi-leader | Conflict resolution |
+| Writes must stay available, eventual consistency is fine | Leaderless with quorums | Stale reads, repair |
 
-| Path | Consequence of reading stale data | Choice | Protection mechanism |
+Money and stock: use synchronous or semi-synchronous replication to at least one standby, so that failover does not lose confirmed writes. Elsewhere asynchronous is usually fine.
+
+**Always answer: how does a user see their own write?** Read their own data from the primary, track the replication position, or read from the primary for a short period after a write. With no read replicas, say that the question does not arise.
+
+## 4. How consistent is each path?
+
+Decide path by path. Never apply one guarantee to the whole system.
+
+| Path | Effect of stale data | Guarantee | Protection |
 |---|---|---|---|
-| Booking | Overselling, irreversible | CP | transaction + unique constraint |
-| Browse | Briefly sees an old price | AP | cache + short TTL |
-| Search | Can still see something just delisted | AP | but verify against the source of truth before booking |
+| Book | Oversold, hard to undo | Strong | Transaction and unique constraint |
+| Browse | Old price shown briefly | Eventual | Cache with short expiry |
+| Search | A removed item still appears | Eventual | Check the source of truth again before booking |
 
-Across services: ❌ do not force 2PC ✅ Transactional Outbox + Saga + Idempotency.
+Across services, avoid distributed two-phase commit by default. Use a transactional outbox, compensating steps (saga) and idempotent consumers.
 
-**The output must include an Invariant → protection mechanism table.**
+## Required output: invariants to protections
 
----
+One row for every invariant from Stage 3.
 
+| Invariant | Protection | What the loser of a race sees |
+|---|---|---|
+| One confirmed booking per home and date | Unique index on `(home_id, date)` where status is confirmed | `409 Conflict` with alternative dates |
+
+"Checked in application code" is not a protection. Two requests can pass the check at the same moment.
+
+Test each protection against the entity's real shape. A unique index on a start time does not stop two bookings of different lengths from overlapping. That needs an exclusion constraint, fixed time slots or a lock on the parent row.

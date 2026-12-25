@@ -1,132 +1,130 @@
-> As of 2.1.0, `se-two-axis-review` is merged into `se-spec-review` and `se-quality-review`. This file is the full text of the original skill, translated into English for this edition; the relative links were corrected after the move.
-
 # Two-Axis Review
 
-Confirm whether the current result **can be delivered**. Do not look for problems for their own sake.
+Decide whether the current result **can be delivered**. Do not look for problems for their own sake.
 
-## Why the two axes must not be merged
+## Why the two axes must stay separate
 
 A change can pass one axis and fail the other:
 
-- It follows every convention but **builds the wrong thing** → Standards passes, Spec fails.
-- It does exactly what the ticket says but **breaks the project's conventions** → Spec passes, Standards fails.
+- It follows every standard but **builds the wrong thing**: Standards pass, Spec fails.
+- It does exactly what the ticket says but **breaks project conventions**: Spec passes, Standards fail.
 
-**"All conventions pass but the wrong thing was built" is the most expensive failure.** A merged ranking lets 8 small Standards issues bury 1 fatal Spec issue. So report them separately, **do not rank them together, and do not rerank across axes**.
+**"Follows every standard but builds the wrong thing" is the most expensive failure.** In a merged ranking, eight small Standards issues bury one fatal Spec issue. So report them separately, **with no combined ranking and no reordering across axes**.
 
 ---
 
-## Phase 1 — Pin the baseline
+## Phase 1: Pin the baseline
 
-1. Use the fixed point the user specified (commit SHA, branch, tag, `main`, `HEAD~5`). If none was specified, ask.
-2. Confirm that the ref resolves (`git rev-parse <fixed-point>`) and the diff is not empty. **A bad ref or an empty diff must fail here, not inside the two Threads.**
-3. Record the diff command (three-dot form, comparing against the merge-base) and the commit list:
+1. Take the fixed point from the user: a commit SHA, branch, tag, `main` or `HEAD~5`. If none was given, ask.
+2. Confirm the ref resolves (`git rev-parse <fixed-point>`) and the diff is not empty. **A bad ref or empty diff must fail here, not inside two reviewers.**
+3. Record the diff command (three dots, which compares against the merge base) and the commit list:
 
 ```bash
 git diff <fixed-point>...HEAD
 git log <fixed-point>..HEAD --oneline
 ```
 
-4. **Freeze the Snapshot.** Both Threads must receive the same one.
+4. **Freeze the snapshot.** Both reviewers must receive the same one.
 
-## Phase 2 — Find the sources for both axes
+## Phase 2: Find the source for each axis
 
-**Spec source** (in order): issue references in commit messages → a path given by the user → a specification under `docs/`, `specs/`, or `.scratch/` with the same name as the branch → ask the user. If there is none, skip the Spec Thread and write "no specification to compare against" in the report.
+**Spec sources,** in order: issue references in commit messages, a path from the user, a spec named after the branch under `docs/`, `specs/` or `.scratch/`, then ask the user. If there is none, skip the Spec reviewer and write "no spec to compare against" in the report.
 
-**Standards source**: any convention document in the repo (`CONTRIBUTING.md`, `CODING_STANDARDS.md`, `CLAUDE.md`, `CONTEXT.md`).
+**Standards sources:** any standards document in the repo, such as `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `CLAUDE.md` or `CONTEXT.md`.
 
-Whatever the repo says, the Standards axis always carries the code smell baseline from `references/smell-baseline.md` of `se-quality-review`. **The repo's explicit conventions always win** and override the baseline when they conflict.
+Whatever the repo says, the Standards axis also includes a code smell baseline. The `se-quality-review` skill has one in `references/smell-baseline.md`; if it is not installed, use the classic refactoring smells. **The repo's written standards always win** over the baseline.
 
-## Phase 3 — Dispatch two isolated Threads
+## Phase 3: Two isolated reviewers
 
-**The first round must be mutually isolated.** Reviewer A must not see Reviewer B's conclusions, and vice versa. If there is not enough parallel capacity, dispatch them in sequence, but the two first-round conclusions must still be produced independently.
+**The first round must be isolated.** Neither reviewer may see the other's conclusions. If they cannot run in parallel, run them one after the other, but still produce each first-round conclusion independently. Without subagents, finish and save the Spec review before starting Standards.
 
-Thread contract:
+Reviewer contract:
 
 ```text
-You are temporary Reviewer <A / B> for this review. Carry out only the assigned <Spec / Standards> axis.
-You are not the Developer, and you do not manage consensus.
+You are temporary Reviewer <A/B> for this review. Work only on the <Spec/Standards> axis.
+You are not the developer, and you do not manage consensus.
 
-Review only the provided fixed Snapshot, the approved documents, the related code, and the Developer's evidence.
-In the first round, do not look at the other Reviewer's conclusions, and do not extend into the other axis on your own.
+Review only the frozen snapshot, approved documents, related code and the developer's evidence.
+In the first round, do not look at the other reviewer's conclusions or extend into the other axis.
 
-Report only Findings that have evidence. Zero Findings is a valid result.
-You may read the code and run verifications that do not modify the project.
-You must not modify files, commit, push, dispatch agents, or claim three-party consensus.
+Report only findings backed by evidence. Zero findings is a valid result.
+You may read code and run checks that do not modify the project.
+Do not modify files, commit, push, dispatch agents or claim a three-way consensus.
 
-Report: Reviewer identity, assigned axis, Snapshot, Findings, verification commands, exit codes, conclusion.
+Report: reviewer, axis, snapshot, findings, verification commands, exit codes, conclusion.
 ```
 
-| Axis | What to check |
+| Axis | Checks |
 |---|---|
-| **Spec (Reviewer A)** | Whether each deliverable and acceptance criterion holds and has reproducible evidence; whether behavior is wrong, missing, half done, or **includes unapproved content (scope creep)**; whether errors, boundaries, and failure paths meet the requirements; whether the user can directly observe the result |
-| **Standards (Reviewer B)** | Whether the acceptance and test evidence is credible, and whether the tests can really catch wrong behavior; whether data flow, naming, module responsibility, public interfaces, and error handling are clear; duplication, unnecessary abstraction, hidden coupling, and risks derived from this change; whether it violates project conventions, ADRs, security, performance, or compatibility; the code smell baseline |
+| **Spec (Reviewer A)** | Whether each deliverable and acceptance criterion holds, with reproducible evidence. Whether behaviour is wrong, missing, half done or **adds something not approved (scope creep)**. Whether errors, boundaries and failure paths match the requirement. Whether the user can observe the result directly |
+| **Standards (Reviewer B)** | Whether the test evidence is credible and tests can really catch wrong behaviour. Whether data flow, naming, module responsibility, public interfaces and error handling are clear. Duplication, needless abstraction, hidden coupling and risks introduced by this change. Violations of project standards, ADRs, security, performance or compatibility. The code smell baseline |
 
-Every Spec Finding must cite the corresponding specification content. Every Standards Finding must cite the source of the convention or name the smell.
+Every Spec finding must quote the spec it relates to. Every Standards finding must cite the standard or name the smell.
 
 ---
 
 ## Finding format
 
 ```text
-[Blocking / Important / Suggestion] file:line or locatable range — problem
-Evidence: reproducible command, output, or explicit code path     [evidence grade]
-Impact: the requirement violated or the engineering risk
-Suggestion: smallest direction for a fix
+[blocking / important / suggestion] file:line or locatable range - the problem
+Evidence: reproducible command, output or explicit code path   [evidence grade]
+Impact: the requirement violated, or the engineering risk
+Suggestion: the smallest direction for a fix
 ```
 
 | Severity | Definition |
 |---|---|
-| **Blocking** | The result cannot run, there is a security or data risk, or a core requirement is wrong or missing |
-| **Important** | A clear error, a misleading test, or an evidenced architecture, maintenance, performance, or compatibility risk |
-| **Suggestion** | A local improvement that does not affect delivery; **it must not block** |
+| **Blocking** | The result does not run, has a security or data risk, or a core requirement is wrong or missing |
+| **Important** | A clear error, a misleading test, or an evidenced risk to architecture, maintenance, performance or compatibility |
+| **Suggestion** | A local improvement that does not affect delivery. **It may not block** |
 
-Severity is **orthogonal to the evidence grade**: even a "Suggestion" must be "confirmed". Severity must not be raised without new evidence.
+Severity and **evidence grade are independent**. The grades are confirmed, inferred, candidate, unknown and unverified. Even a suggestion must be confirmed. Do not raise severity without new evidence.
 
 ### Do not
 
-- Manufacture a Finding to prove that a review took place. **Zero Findings is legitimate.**
-- Package a personal preference as a convention. Personal preference alone cannot support a Finding.
-- Repeat formatting problems that a tool already blocks reliably.
-- Expand into unrelated old code, unless this change caused a regression in it.
-- Demand a refactor or a wider scope without evidence.
+- Invent findings to prove a review took place. **Zero findings is legitimate.**
+- Dress up personal preference as a standard. Preference alone is not a finding.
+- Repeat formatting problems that tools already block reliably.
+- Extend into unrelated old code, unless this change caused a regression there.
+- Demand a refactor or wider scope without evidence.
 
 ---
 
-## Phase 4 — A Finding is a claim, not an order
+## Phase 4: A finding is a claim, not an order
 
-**This is the most important rule in this skill.**
+**This is the most important rule in this procedure.**
 
-A Reviewer's Finding is a **claim that needs verification**, not an order the Developer must simply carry out.
+A reviewer's finding is a **claim to be verified**, not an order the developer must follow.
 
-1. The Developer **must reproduce** every Finding.
-2. If it holds → fix it and provide new evidence.
-3. If it does not hold → offer a **reproducible counterproof** through a test, program behavior, the specification, or official documentation, or propose the **smallest test** that can settle the dispute.
-4. A Reviewer **re-verifies only their own** Findings: report `closed` when the fix holds, `withdrawn` when the counterproof holds, and keep it open and point out the gap when evidence is insufficient.
-5. **The Developer saying it is fixed does not close a Finding**; the original Reviewer must confirm.
-6. A Reviewer must not refuse to withdraw a Finding just because they raised it.
+1. The developer **must reproduce** every finding.
+2. If it holds, fix it and provide new evidence.
+3. If it does not, give a **reproducible counter-example** from a test, program behaviour, the spec or official documentation, or propose the **smallest test** that would settle the dispute.
+4. A reviewer **rechecks only their own** findings. Report `closed` if the fix holds and `withdrawn` if the counter-evidence holds. Otherwise leave it open and name the gap.
+5. **"The developer says it is fixed" does not close a finding.** The original reviewer must confirm.
+6. A reviewer may not refuse to withdraw a finding because it is their own.
 
-When neither side has new evidence, **stop arguing back and forth** and return the disputed point and the existing evidence to the Scheduler. **Do not ask another model to vote**: a vote is not evidence.
+When neither side has new evidence, **stop arguing** and hand the point and the evidence to the coordinator. **Do not ask another model to vote.** A vote is not evidence.
 
-The Scheduler is neutral and does not vote. It only checks whether both sides reached their conclusions from the same Snapshot and reproducible evidence. The side with insufficient evidence must supply more or revise its conclusion.
+The coordinator is neutral and does not vote. They check only that both sides used the same snapshot and reproducible evidence. The side with too little evidence must add some or revise its conclusion.
 
-Hand the decision to a person (GIL) only when what is missing is a decision about **product choice, requirement scope, public behavior, or irreversible risk**.
+Escalate to a human only when a decision is missing on **product choice, scope, public behaviour or irreversible risk**.
 
 ---
 
-## Phase 5 — Consolidation
+## Phase 5: Summarize
 
-Put the two reports under the headings `## Spec` and `## Standards`, verbatim or lightly tidied.
+Put the two reports under `## Spec` and `## Standards`, verbatim or lightly edited.
 
-**Do not merge them, and do not rerank across axes.**
+**Do not merge them or rank across axes.**
 
-End with one line: the total number of Findings for each axis, and the most severe one **within each axis**. **Do not pick an overall champion across axes**; that is exactly what separating the axes is meant to prevent.
+End with one line: the number of findings on each axis, and the most serious one **within each axis**. **Do not choose an overall worst.** That is exactly what separate axes prevent.
 
-If there are Suggestions but no open Blocking or Important Findings → it may be judged as passing.
+If only suggestions remain and no blocking or important finding is open, the review can pass.
 
-## Completion criteria
+## Done when
 
-- The fixed point is pinned and verified, and both axes received the same Snapshot.
-- The first-round conclusions of the two axes were produced independently.
-- Every Finding has a location, evidence, impact, smallest direction for a fix, and an evidence grade.
-- All Blocking and Important Findings have been fixed or disproved, and re-verified as closed or withdrawn by the original Reviewer.
-- The two axes are presented separately, with no merged ranking.
+- The fixed point is pinned and verified, and both axes used the same snapshot.
+- The two first-round conclusions were produced independently.
+- Every finding has a location, evidence, impact, smallest fix and evidence grade.
+- Every blocking or important finding was fixed or refuted, then closed or withdrawn by its original reviewer.
+- The axes are presented separately, with no combined ranking.

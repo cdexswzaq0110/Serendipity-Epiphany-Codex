@@ -217,11 +217,11 @@ First synchronize the skills from an explicitly specified SE bundle (it does not
 
 ```powershell
 # Windows PowerShell
-python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-2.2.0 --dest .agents/skills
+python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-3.0.0 --dest .agents/skills
 python scripts/sync_skills.py check --dest .agents/skills
 ```
 
-> **English edition:** `.agents/skills/` already contains the nine core skills translated from the Traditional Chinese SE 2.2.0 bundle, and `manifest.json` records the hash of each original file under `translation`. Because the bundle itself is in Chinese, `install` refuses to overwrite this directory unless you add `--replace-translation`. `check` works as before.
+> `.agents/skills/` already contains the nine core skills from SE 3.0.0 ([`0712a40`](https://github.com/cdexswzaq0110/Serendipity-Epiphany/tree/0712a405c688561a2eac00ff5536d09de6083594)), the first English version of the bundle. You only need `install` to change versions.
 
 By default only the nine core skills are installed. Add `--with-extended` only when you need the extended SE set (for example `se-agent-eval`, new in 2.2.0: design a rerunnable evaluation for an LLM feature or agent). The canonical source of the four Codex-specific skills is `skills-local/`. The synchronizer rejects name conflicts, verifies in a staging directory, and then replaces the destination as a whole.
 

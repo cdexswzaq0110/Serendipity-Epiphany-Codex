@@ -219,11 +219,11 @@ python se.py memory-config --db .se-state/memory.sqlite --scope project
 
 ```powershell
 # Windows PowerShell
-python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-2.2.0 --dest .agents/skills
+python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-3.0.0 --dest .agents/skills
 python scripts/sync_skills.py check --dest .agents/skills
 ```
 
-> **英文版：** `.agents/skills/` 已內含從繁體中文 SE 2.2.0 bundle 翻譯的九支核心 skill，`manifest.json` 的 `translation` 記錄每份原文的雜湊。bundle 本身是中文，所以 `install` 會拒絕覆蓋這個目錄，除非加上 `--replace-translation`；`check` 用法不變。
+> `.agents/skills/` 已內含 SE 3.0.0（[`0712a40`](https://github.com/cdexswzaq0110/Serendipity-Epiphany/tree/0712a405c688561a2eac00ff5536d09de6083594)）的九支核心 skill，這是第一個英文版 bundle；要換版本時才需要執行 `install`。
 
 預設只安裝九個核心 skill；需要 SE extended 集合時才加 `--with-extended`（例如 2.2.0 新增的 `se-agent-eval`：為 LLM 功能或 agent 設計可重跑的評估）。四個 Codex 專屬 skill 的 canonical 來源在 `skills-local/`，同步器會拒絕名稱衝突並以暫存目錄驗證後整體替換目的地。
 

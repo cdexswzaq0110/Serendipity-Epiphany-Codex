@@ -1,105 +1,89 @@
-# Resilience and Observability Checklist (Stage 8)
+# Stage 8: Resilience and Observability Checklist
 
-Run through it once; not every item needs depth. **If you checked an item and judged it not applicable, write down why.** A blank and "not applicable" are two different things.
+Go through every group as working notes. In the deliverable, include only the items that led to a decision, plus one line naming what does not apply and why. A blank does not tell the reader whether you considered it.
 
----
+If an answer is already in another section, point to it. Do not write it twice.
 
-## Resilience
+## Competing for state
 
-### Resource contention
+- Which operations compete for the same state? What protects it? Go from simple to complex: conditional update, row lock, optimistic concurrency, reservation.
+- If several locks are taken, are they always taken in the same order?
+- Is there a hot key? Can the problem be changed instead, by splitting a counter or aggregating beforehand?
 
-```
-□ Which operations compete for the same state? What protects it?
-   (atomic update → row lock → OCC → reservation mechanism, from low to high complexity)
-□ If locks are used → are they acquired in order to prevent deadlock?
-□ Is there a hot partition / celebrity problem?
-   Can the problem itself be changed? (counter striping, pre-aggregation, splitting the hot spot into N keys)
-```
+Use a single-node solution first. If `UPDATE ... WHERE status = 'available'` solves it, do not introduce a distributed lock.
 
-**Complexity ladder: use a single-node solution first, and go multi-node only when it cannot hold.** If one conditional update, `UPDATE ... WHERE status='available'`, solves it, do not start with a distributed lock.
+## Overload
 
-### Overload protection (six layers)
-
-```
-□ Rate limiting        per user / IP / tenant / endpoint
-□ Concurrency limiting protects thread pools and connection pools (closer to real resources than a rate limit)
-□ Queue peak shaving   which work can be asynchronous?
-□ Auto-scaling         what is the trigger metric? Prefer queue depth or P99 latency, not CPU alone
-□ Load shedding        what is dropped first under overload? Retried requests → low priority → non-core
-□ Request prioritization / Bulkhead / Backpressure
-   Which dependencies need isolation? (start with 3–5) Can downstream tell upstream to slow down?
-```
-
-**A queue absorbs bursts, but it cannot hide permanent overload.** A queue that keeps growing means insufficient capacity, not a queue that is too small.
-
-### Reliable delivery (six lines of defense)
-
-```
-□ Timeout        Does every external call have one? How was the value chosen? (2–3 times the downstream P99)
-□ Retry          What should be retried? 5xx / timeout yes; 4xx / business errors no
-□ Idempotency    Do state-changing operations have an idempotency key?
-□ Backoff+Jitter Is there exponential backoff with jitter? (without jitter, synchronized retries cause a second peak)
-□ Failover       Can switching lose data? Synchronous / semi-synchronous / consensus / fencing token
-□ Fallback       What is the degraded response? What is returned after the circuit breaker opens?
-```
-
-**The timeout is the most basic line of defense and the one most often forgotten.** A call without a timeout eats up the upstream thread pool, and one slow downstream drags down the whole chain.
-
-### Data protection
-
-```
-□ The queue is at-least-once → is the consumer idempotent? (deduplication table + write in the same transaction)
-□ Does the DLQ have an alert? Who handles it?
-□ Reconciliation job: reconciles the DB with external systems (storage / third parties)
-□ Cleanup of partial failures: when the upload succeeds but the metadata write fails, who reclaims it?
-```
-
----
-
-## Observability
-
-### Metrics — the four golden signals
-
-```
-□ Latency     separate successful from failed requests (failures are often fast and pull the average down)
-□ Traffic     RPS
-□ Errors      separate explicit 5xx from implicit errors (returns 200 but the content is wrong)
-□ Saturation  CPU / memory / connection pool / queue depth
-```
-
-**Alert on symptoms, not on causes**:
-
-- ❌ CPU > 80% (alert fatigue, and high CPU does not necessarily affect anyone)
-- ✅ Error rate > 1%, P99 latency > 1 second (users really feel it)
-
-### Metrics specific to each system type
-
-| System | Specific metrics |
+| Layer | Question |
 |---|---|
-| Cache | hit rate, eviction rate, hot key distribution, DB fallback QPS, origin offload |
-| Queue | queue depth, oldest message age, consumer lag, retry rate, DLQ count |
-| Sharded | per-shard QPS/CPU/latency, traffic skew, number of cross-shard queries |
-| Real-time | active connections, reconnect rate, pub/sub lag, per-topic subscribers |
-| Search | search latency, indexing latency, sync lag, segment count, shard size |
-| Long tasks | scheduled delay, processing time by job type, duplicate execution count |
+| Rate limiting | Per user, IP, tenant or endpoint? |
+| Concurrency limiting | What protects thread and connection pools? |
+| Queueing | Which work can wait? |
+| Autoscaling | What triggers it? Queue depth or latency usually says more than CPU. Is it fast enough for the spike? |
+| Load shedding | What is dropped first? Usually retries, then low priority, then non-core features |
+| Isolation and backpressure | Which dependencies need their own pool? Can downstream slow upstream down? |
 
-> **Global averages lie.** Look at p95/p99, per key, per shard, and per tenant. If one shard is burning at 100% while the other nine are idle, the average is only 10%.
+A queue absorbs a burst. It does not fix a permanent shortage: a queue that keeps growing means too little capacity, not too small a queue.
 
-### Logs
+## Calls that can fail
 
-Structured JSON + correlation ID · sample INFO, keep 100% of ERROR · TTL 30–90 days.
+| Defence | Question |
+|---|---|
+| Timeout | Does every external call have one? Start at 2-3x the dependency's p99, within the caller's own budget |
+| Retry | **Only when repeating is safe:** a read, an idempotent write or a call with an idempotency key. Then retry timeouts, 5xx and 429, but not other 4xx or business errors. If a duplicate would break a red line, do not retry an unclear result; see "At least once or at most once?" in `deep-dive-patterns.md` |
+| Idempotency | Does each state-changing call carry a key? |
+| Backoff and jitter | Without jitter, clients retry together and cause a second spike |
+| Failover | Can switching lose data, or leave two leaders? |
+| Fallback | What does the user see when the dependency is down? |
 
-```
-❌ logger.info("User 123 created order 456 for $100")
-✅ logger.info("order_created", user_id=123, order_id=456, amount=100)
-```
+Timeouts are the most basic defence and the most often forgotten. Without one, a slow dependency fills the caller's thread pool and takes it down as well.
 
-### Traces
+## Protecting data
 
-OpenTelemetry + context propagation across services.
+- Queues usually deliver at least once. Do consumers deduplicate in the same transaction as their write?
+- Who is alerted by the dead-letter queue, and what do they do?
+- What reconciles your database with external systems, and how often?
+- If an upload succeeds but saving its metadata fails, what cleans up?
+- Backups: are they on a different machine or service from the database? How much data may be lost, how long may recovery take, and has a restore been tested?
+- After a restore, which external actions (payments, messages) might be repeated, and how are they reconciled first?
 
-**How the three work together in troubleshooting**: Metrics tell you **there is a problem** (P99 jumped) → Traces tell you **which segment it is in** (some downstream service is slow) → Logs tell you **why** (the actual error of that request).
+## Metrics
 
-### SLI / SLO / Error Budget
+| Signal | Note |
+|---|---|
+| Latency | Separate successes from failures. Fast failures make the average look good |
+| Traffic | Requests per second, by path |
+| Errors | Include silent ones: status 200 with wrong content |
+| Saturation | CPU, memory, connection pool, queue depth |
 
-**An SLO should not be 100%.** 99.9% → a budget of 43 minutes per month. The budget is used to decide "should we push features now, or fix stability?"
+Metrics by component:
+
+| Component | Watch |
+|---|---|
+| Cache | Hit rate, evictions, hot keys, database load on a miss |
+| Queue | Depth, age of the oldest message, consumer lag, retries, dead letters |
+| Shards | Load and latency per shard, skew, cross-shard queries |
+| Real-time | Open connections, reconnect rate, publish lag |
+| Search | Query latency, indexing lag |
+| Long tasks | Start delay, duration by type, duplicate runs |
+
+Global averages hide problems. One shard at 100% and nine idle ones average 10%.
+
+## Alerts
+
+**Wake people for symptoms, not causes.**
+
+- Bad: CPU above 80%. Users may not be affected.
+- Good: error rate above 1%, or p99 above the target for 5 minutes. Users feel it.
+
+Broken invariants are the exception. Alert on the first double booking, not on a rate.
+
+An availability target should not be 100%. A 99.9% target allows about 43 minutes of failure in a 30-day month, and that budget tells the team when to pause features and fix stability.
+
+## Logs and traces
+
+- Structured logs with a request ID, no personal data or secrets.
+- Sample routine logs, keep all errors, set a retention period.
+- Trace requests across services once there is more than one.
+
+Order of use: metrics show **that** something is wrong, traces show **where**, logs show **why**.

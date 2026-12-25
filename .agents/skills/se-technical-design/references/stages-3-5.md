@@ -1,119 +1,113 @@
-# Stages 3–5: Entities, API, High-Level Design
+# Stages 3-5: Entities, API, High-level Design
 
-Read this document only when you reach Stage 3. Stages 0–2 and Stage 6 onwards stay in `SKILL.md`.
+## Stage 3: Core entities and invariants
 
----
+Get the data structures right first. A good one removes special cases that code would otherwise have to handle.
 
-## Stage 3 — Core entities and invariants
+### Choose 3-6 core entities
 
-**Data structures first, then code. Use good data structures to eliminate special cases.**
+Something is an entity if it has its own lifecycle, is queried on its own and has rules of its own. Otherwise it is a field on another entity.
 
-### Pick 3–6 Core Entities
+### Answer these for each entity
 
-Criterion: has an independent lifecycle ∧ is queried independently ∧ has its own invariants. If it is only an attribute of another Entity → make it a field.
+1. What is it? Key fields and types.
+2. Where does it come from? User input, an external system or generated.
+3. Who consumes it downstream?
+4. Which component is the source of truth?
+5. Who modifies it? One writer, or several competing?
+6. What is its lifecycle, and how long is it kept?
+7. What states can it be in?
+8. Is any of it duplicated elsewhere, and what does that cost?
+9. Is there a special case that a different structure would remove?
 
-### Answer nine questions for each Entity
+In the document, put questions 1, 4, 5 and 6 in the table. Mention the others only where the answer affects the design.
 
-```
-1 What the data is        fields, types
-2 Where it comes from     user input / external system / system generated
-3 Where it flows          which downstreams consume it
-4 Who owns it             which service is the source of truth
-5 Who modifies it         a single writer or several competing parties
-6 Lifecycle               created → … → terminated; how long it is kept
-7 State transitions       draw the smallest state machine
-8 Duplicate data          is it denormalized, and what does that cost
-9 Special cases           are there any that can be eliminated
-```
+### Write the invariants
 
-### Write the invariants ← this step determines the consistency design later
-
-Format: `<within what scope>, <what condition> must always hold`
+These decide the consistency design later. Format: `Within <scope>, <condition> must always hold`.
 
 ```
-For the same home_id + date, at most one confirmed booking
-For the same av_id, at most one ride with status IN ('ASSIGNED','IN_PROGRESS')
-Within the same chat_id, message_id must increase monotonically
-The account balance must be >= 0
-The same (alert_id, version, device_id) is pushed at most once
+Within one home_id and date, there is at most one confirmed booking.
+Within one vehicle_id, there is at most one trip in ASSIGNED or IN_PROGRESS.
+Within one chat_id, message_id strictly increases.
+Within one account, balance >= 0.
+Within one (alert_id, version, device_id), at most one notification is recorded as sent.
 ```
 
-**Every invariant must map to a specific protection mechanism in Stage 7**: unique constraint / CHECK / atomic update / row lock / single-writer ownership.
+Every invariant must map to a concrete protection in Stage 7: unique constraint, exclusion constraint, CHECK, conditional update, row lock or single-writer ownership.
 
-### A stateful Entity always needs a minimal state machine
+Be careful with promises about the outside world. "Recorded as sent once" can be enforced in your database. "Delivered exactly once" by a third party usually cannot.
+
+### Draw a state machine for every stateful entity
+
+For an entity with only two states, one line of text is enough.
 
 ```
-Booking:  CREATED → RESERVED(+expiration) → PAID → COMPLETED
-                         ↓                    ↓
-                     EXPIRED              CANCELLED
+CREATED -> RESERVED (expires_at) -> PAID -> COMPLETED
+               |                     |
+               v                     v
+            EXPIRED              CANCELLED
 ```
 
-**Terminal states must be explicitly defined**: polling, retries, and the DLQ all depend on them.
+Mark the terminal states. Polling, retries and dead-letter handling depend on them. Also state who triggers each time-based transition, and what happens if an event arrives after a terminal state, such as a payment that succeeds after the reservation expired (see "Late success" in `deep-dive-patterns.md`).
 
----
+## Stage 4: API contract
 
-## Stage 4 — API contract
+### Start from the caller
 
-### First identify the caller
-
-| Caller | What it values | Suggested style |
+| Caller | Cares about | Default |
 |---|---|---|
-| External client | Stable, compatible, easy to debug | **REST** (default) |
-| Front end that combines several resources and whose field needs change fast | Less over- / under-fetching | GraphQL (+ the cost of N+1, complexity, field auth) |
-| Internal service | Typed contract, low latency, throughput | **gRPC** |
-| Admin / operator | Permissions and an audit trail | REST + strict RBAC + audit log |
-| Webhook | Retries, idempotency, signatures | REST + HMAC signature + event_id |
+| External client | Stability, compatibility, easy debugging | REST |
+| Frontend combining many resources | Avoiding over- and under-fetching | GraphQL, if its costs (N+1 queries, query complexity limits, field-level authorization) are worth it |
+| Internal service | Typed contracts, low latency | gRPC, or REST if the team already runs it |
+| Admin or operator | Permissions, audit trail | REST with strict role checks and an audit log |
+| Webhook receiver | Retries, deduplication, authenticity | REST with a signature and an event ID |
 
-A clear resource lifecycle → REST. Otherwise (`MatchDriver()`, `ScoreFeed()`) → RPC or an explicit command endpoint. **Do not force it into a strange resource.**
+If the operation is a command and not a resource (`matchDriver`, `scoreFeed`), use an explicit command endpoint. Do not force it into a strange resource.
 
-### Nine-item checklist (one pass is already quite complete)
+### Nine-point check
 
-```
-□ Resource       What is the main resource? Does the URL reflect the domain model?
-□ Action         CRUD or a command?
-□ Consistency    Is it readable right after creation? Are queries eventually consistent?
-□ Idempotency    Does retrying a POST create duplicates? Is an Idempotency-Key needed?
-□ Pagination     Offset or cursor? (continuous inserts / changing order → cursor)
-□ Versioning     How are breaking changes handled?
-□ Security       Who may call it? Token scope, RBAC, ABAC, mTLS?
-□ Rate limit     per user / IP / API key / tenant / endpoint?
-□ Observability  request id, latency, error rate, audit log?
-```
+| Point | Question |
+|---|---|
+| Resource | What is the main resource? Does the URL reflect the domain? |
+| Action | CRUD or command? |
+| Consistency | Is a new item readable immediately? |
+| Idempotency | Does retrying a POST create a duplicate? Is an `Idempotency-Key` needed? |
+| Pagination | Offset or cursor? Use a cursor when items are added or reordered while paging |
+| Versioning | How are breaking changes shipped? |
+| Security | Who may call it? Scopes, roles, ownership checks? |
+| Rate limit | Per user, IP, key, tenant or endpoint? |
+| Observability | Request ID, latency, error rate, audit log? |
 
-### Long tasks always use the 202 pattern
+### Tasks too long for one request
+
+Return `202` and a job to poll:
 
 ```http
-POST /v1/qr-codes  → 202 Accepted, Location: /v1/jobs/job_123
-GET  /v1/jobs/job_123 → { status, progress, result_ref }
+POST /v1/reports        -> 202 Accepted
+                           Location: /v1/jobs/job_123
+GET  /v1/jobs/job_123   -> { "status": "running", "progress": 40, "result_url": null }
 ```
 
----
+## Stage 5: High-level design
 
-## Stage 5 — High-Level Design
-
-**Goal: draw the complete journey of one request, and get it running first. Do not chase perfection here.**
-
-Start from the Client-Server line and add layers step by step:
+Goal: one complete request journey that works. Start with the first line and add a layer only when an estimate or requirement calls for it.
 
 ```
-① Client → API Server → Database        (get it running first)
-② + API Gateway / Load Balancer         (entry governance)
-③ + Cache                               (if S2 judged the bottleneck to be reads)
-④ + Queue + Worker                      (if there is work that can be deferred)
-⑤ + Object Storage + CDN                (if there are large binaries)
-⑥ + Search / Analytics read model       (if search or analytics is needed)
+1. Client -> API server -> Database        it works
+2. + Load balancer / API gateway           more than one server, entry control
+3. + Cache                                 Stage 2 says reads are the bottleneck
+4. + Queue + worker                        some work can happen later
+5. + Object storage + CDN                  large binary files
+6. + Search or analytics read model        relevance search or heavy aggregation
 ```
 
-**One FR = one numbered flow.** This is the easiest format to explain clearly.
+Write **one numbered flow per functional requirement**. Include the main failure branch for each critical write.
 
-**Annotate every layer with "why it is here"**, and never leave the third column of the output table empty:
+Then justify each component. The third column may not be empty:
 
-| Component | What problem it solves | **What new problem it introduces** |
+| Component | Problem it solves | New problem it introduces |
 |---|---|---|
-| Cache | Latency from the redirect path hitting the DB every time | stale data, stampede, hot key, no protection for the DB when the cache is down |
-| Queue | A matching failure should not affect the main service's availability | duplicate consumption, backlog, DLQ, ordering |
-| Sharding | The capacity limit of a single machine | cross-shard query, resharding, hot shard |
-
-> **The third column is what separates senior from junior.**
-
----
+| Cache | Repeated reads hit the database | Stale data, stampedes, hot keys, an unprotected database when the cache is down |
+| Queue | A slow downstream blocks the main path | Duplicate delivery, backlog, dead letters, ordering |
+| Sharding | One machine's capacity limit | Cross-shard queries, resharding, hot shards |

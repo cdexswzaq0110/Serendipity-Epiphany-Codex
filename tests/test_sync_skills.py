@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,34 +16,16 @@ class SyncSkillsTests(unittest.TestCase):
     def test_published_skills_match_their_manifest(self) -> None:
         self.assertEqual(sync_skills.validate(ROOT / ".agents/skills"), [])
 
-    def test_translation_record_names_only_shared_skills(self) -> None:
-        manifest = json.loads((ROOT / ".agents/skills/manifest.json").read_text(encoding="utf-8"))
-        translation = manifest["translation"]
-        self.assertEqual((translation["language"], translation["source_language"]), ("en", "zh-TW"))
-        current = {item["path"]: item["sha256"] for item in manifest["files"]}
-        for item in translation["files"]:
-            with self.subTest(path=item["path"]):
-                self.assertNotEqual(current[item["path"]], item["source_sha256"])
-                self.assertNotIn(item["path"].split("/")[0], sync_skills.LOCAL_SKILLS)
-
-    def test_install_refuses_to_replace_a_translation_unless_asked(self) -> None:
+    def test_install_replaces_the_destination_with_core_and_local_skills(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             bundle, dest = self._bundle(base / "bundle"), base / "skills"
             dest.mkdir()
-            marker = dest / "manifest.json"
-            sync_skills.write_json(marker, {"translation": {"language": "en"}})
-            before = marker.read_bytes()
-
-            with self.assertRaisesRegex(sync_skills.SyncError, "translated edition"):
-                sync_skills.install(bundle, ROOT / "skills-local", dest, False)
-            self.assertEqual(marker.read_bytes(), before)
-            self.assertEqual([path.name for path in dest.iterdir()], ["manifest.json"])
-
+            (dest / "stale.md").write_text("old", encoding="utf-8")
             with patch.object(sync_skills, "_git_value", return_value="fixture"):
-                sync_skills.install(bundle, ROOT / "skills-local", dest, False, replace_translation=True)
+                sync_skills.install(bundle, ROOT / "skills-local", dest, False)
             self.assertEqual(sync_skills.validate(dest), [])
-            self.assertNotIn("translation", sync_skills.read_json(marker))
+            self.assertFalse((dest / "stale.md").exists())
             self.assertEqual(len(list(dest.glob("se-*"))), 13)
 
     @staticmethod

@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "bundle_version": "2.2.0",
+  "bundle_version": "3.0.0",
   "source_repo": "https://github.com/cdexswzaq0110/Serendipity-Epiphany.git",
-  "source_commit": "92d3cf31016439e7e581bf857d669f1ac6f323e1",
+  "source_commit": "0712a405c688561a2eac00ff5536d09de6083594",
   "local_source": {
     "path": "skills-local",
-    "source_repo": "https://github.com/cdexswzaq0110/Serendipity-Epiphany-Codex.git",
-    "source_commit": "3c6828e00db5dae2be6f8d377fc7db8aa9c8f290",
+    "source_repo": "https://github.com/cdexswzaq0110/Serendipity-Epiphany-Codex",
+    "source_commit": "4e4caab1e0a7b388bcfda0ee0588173480962193",
     "skills": [
       "se-git",
       "se-kernel",
@@ -15,108 +15,22 @@
     ]
   },
   "with_extended": false,
-  "translation": {
-    "language": "en",
-    "source_language": "zh-TW",
-    "files": [
-      {
-        "path": "se-debug/references/v1-debug.md",
-        "source_sha256": "4bc736eeb2ee1cb4b293a20bfd7c541737288722f7db94a6bc2ec9d23a869011"
-      },
-      {
-        "path": "se-debug/SKILL.md",
-        "source_sha256": "2a2caa3f121830a16666ddfaf54b918e59cdf0286ae476306d86d1646b04c7e6"
-      },
-      {
-        "path": "se-feasibility/references/v1-feasibility.md",
-        "source_sha256": "65d0f985a9576a6713e3c48ac6d8a576c21ba668c81c9fe20e68b02cc5d6edcf"
-      },
-      {
-        "path": "se-feasibility/SKILL.md",
-        "source_sha256": "fa55d178a6af01f37302a0f83ac4e4e7262c7f9db2485ea2e86344df626b4b98"
-      },
-      {
-        "path": "se-minimal-implementation/references/minimal-change.md",
-        "source_sha256": "5fc607fd591901580a0954c13f9a744cff8923f68a3ef2c0fc03f11720579239"
-      },
-      {
-        "path": "se-minimal-implementation/SKILL.md",
-        "source_sha256": "cb348489b3472caab7afe37dbb04508822573621a569a21997920938c2cd8572"
-      },
-      {
-        "path": "se-problem-definition/SKILL.md",
-        "source_sha256": "ef84bcb288c15c3b463876b4b9647e2804ca168d134239c11e5e0f637e0f541e"
-      },
-      {
-        "path": "se-product-contract/SKILL.md",
-        "source_sha256": "47d94ca636d1d92728aa57e7f6924702d50a4537e538cb53578492c5eb21ce84"
-      },
-      {
-        "path": "se-quality-review/references/smell-baseline.md",
-        "source_sha256": "0743b9ea5655f54895703fafc1c35ed1a5c7adadda9973c47ebc72814aef1ed1"
-      },
-      {
-        "path": "se-quality-review/SKILL.md",
-        "source_sha256": "4387dbc6b06caa22fb148783c93f67e13bb125d2334a07a659db07c6f3f00ca7"
-      },
-      {
-        "path": "se-spec-review/references/two-axis-review.md",
-        "source_sha256": "609f63a1517d24601e4a145a211effd9dabe6637144a24cbf20b03acf322daba"
-      },
-      {
-        "path": "se-spec-review/SKILL.md",
-        "source_sha256": "6b94b98ec7640237d6a6e7353efa1cf60f5cc8d4a012e287d387161a1858a789"
-      },
-      {
-        "path": "se-technical-design/references/data-layer.md",
-        "source_sha256": "08088d04e88b9457df9a5c157ec7129504bf8673b0b2bcdbca8f102b2d8536d3"
-      },
-      {
-        "path": "se-technical-design/references/deep-dive-patterns.md",
-        "source_sha256": "5c211a7cc21e1e4a49703504336a05c3b36e23ba59e3e41477354dfbd76a1f7b"
-      },
-      {
-        "path": "se-technical-design/references/deliverable-template.md",
-        "source_sha256": "efdd6d3b8594f64a9f57fa8795db34a453a6fc6e1fbceb9d793563747922ce44"
-      },
-      {
-        "path": "se-technical-design/references/estimation-tables.md",
-        "source_sha256": "8aa25c72f06db0aee652b997cae076970b9dd51416aeab87312086d5091e0d94"
-      },
-      {
-        "path": "se-technical-design/references/resilience-checklist.md",
-        "source_sha256": "924d1e152f04355c7299fc53b5b412a8d6be9730e7d207c8a19e1d26a43adf35"
-      },
-      {
-        "path": "se-technical-design/references/stages-3-5.md",
-        "source_sha256": "c4398ddc063294f2d03f4a41543371526e89b95026f0fa3d918416494ae9bb19"
-      },
-      {
-        "path": "se-technical-design/SKILL.md",
-        "source_sha256": "a02e5237c9bd8fbfeea035543f27aa40b14029eaf0c9fcfe7ff1d64207580818"
-      },
-      {
-        "path": "se-work-order/SKILL.md",
-        "source_sha256": "a5e21c011a90555ec3a433ad15f646aec09619030da28ce73ef0cc611879a68a"
-      }
-    ]
-  },
   "files": [
     {
       "path": "se-debug/references/v1-debug.md",
-      "sha256": "94fbdcc113fd442f234e3b665463795910799d93140b1f7705b506c66066a5cf"
+      "sha256": "0beedad3f642d5e58e77bc77c54d4531e8b28462c4595436ee0ebe00b33e6966"
     },
     {
       "path": "se-debug/SKILL.md",
-      "sha256": "4a954f33e2c5cd2c86c1f72ba14e329ccf743bb255445bb7dabed629ba6faf3c"
+      "sha256": "6c18d697c50dad0775afc9b31aa188c50896736649e1694c64a63dc62fc465f3"
     },
     {
       "path": "se-feasibility/references/v1-feasibility.md",
-      "sha256": "8db4acee28997957252bf738691876532c7f9de4e829ce613c2b75096def983c"
+      "sha256": "030b40e5a0fe1e0efbd39aa5771eb1ba96a431482097c64720fbb897ec1d64de"
     },
     {
       "path": "se-feasibility/SKILL.md",
-      "sha256": "b183927407e4769ad3a375676dddc440d81a16d8e28ff07b14772e7181dcf876"
+      "sha256": "82efa370fbbde35077b8bc03f0926bcd5718bdf3079833b36f3e63713b6aa23d"
     },
     {
       "path": "se-git/SKILL.md",
@@ -140,27 +54,27 @@
     },
     {
       "path": "se-minimal-implementation/references/minimal-change.md",
-      "sha256": "a943533a087a764e05b18f025b7a40bbbfee2c87f7b7ad70502c1931646c49da"
+      "sha256": "d31efa1281869872f5afc71b774bd292555a3af67804d0ba1082c4ffa8d457ea"
     },
     {
       "path": "se-minimal-implementation/SKILL.md",
-      "sha256": "2c452825425e1d4c8f01ecd2ed9d53c73283be8c0f53bf017fa995e890995d3c"
+      "sha256": "d9d39daf97dbd73cc640c4e4cc4e35a70317a5094cdf850a2ebc13c2673bad30"
     },
     {
       "path": "se-problem-definition/SKILL.md",
-      "sha256": "a0bd4126589814007458a264eb36d1d0c737b464bf343d7f4ea379813ed82c59"
+      "sha256": "ad026e9a3a2aa2502db3ec08f2f2244f790e3bc1214fa59fe4ec73c4ac645e74"
     },
     {
       "path": "se-product-contract/SKILL.md",
-      "sha256": "7f43ba41b977d24ae327921b01fbb9f029bfd78d5ac18c6c80ef11b05a4210a2"
+      "sha256": "f20c28cf4ea07c3aff3c85749e6a93c9a57e299f08c8fa022bdf1fab7fd21262"
     },
     {
       "path": "se-quality-review/references/smell-baseline.md",
-      "sha256": "7e24f3efd24156a13759a7db587c0272e2a792eee41407913aa7c999c07f5e4d"
+      "sha256": "2de96534b518c47047f90ab6dfa18a9b4558e662841bff1d5a67cc985ad40a52"
     },
     {
       "path": "se-quality-review/SKILL.md",
-      "sha256": "4afa59eb5c9bb278fb8a5be4dd8eb8800f205c750668bd698586b85593703de6"
+      "sha256": "993c92bd5669bcf596fbd5f9ccfb67ce27e01ff8af65a078e20acecf76d21172"
     },
     {
       "path": "se-recover/references/recovery.md",
@@ -172,43 +86,43 @@
     },
     {
       "path": "se-spec-review/references/two-axis-review.md",
-      "sha256": "3cd18ed89294da23df2ba647f0d22f4782dbbf15c1f2e24ab12c86f5901b33b3"
+      "sha256": "f8d7f98fbfa7dad70c75c37f9e8e09da844640d4ec758935b282df734e67638b"
     },
     {
       "path": "se-spec-review/SKILL.md",
-      "sha256": "51217f5418c8a199d015597b22de9d6f00df9d66c8616c1a553852ec6392c767"
+      "sha256": "83eddd3a47da7b64f08d18fbd4b1b4e4e61d11cede56ce17f16565860b930cfb"
     },
     {
       "path": "se-technical-design/references/data-layer.md",
-      "sha256": "0671206fb56874782dbfef3a660671524272c41f732b7ec430cbd72b10b6d60b"
+      "sha256": "86d6096243cb05ec4705743ca50f531d9fd58c530d459d4adbf1201052153cae"
     },
     {
       "path": "se-technical-design/references/deep-dive-patterns.md",
-      "sha256": "8284042c9809e70d7158479c8d6e7c4fa7087bcf7c1b26d9c4033777235e7706"
+      "sha256": "deedbb6949cdbfef61ff17afd02d256520086011ac2eb0e166e6f388342fc33a"
     },
     {
       "path": "se-technical-design/references/deliverable-template.md",
-      "sha256": "1ded8bcd9190b101d528f69f481e1a99c44d9a8acabb173ada25344d979acdde"
+      "sha256": "cfe7d7dfce51c706fdb4b24ae295e2b59d48bf21e0facf400b80483393da4d9c"
     },
     {
       "path": "se-technical-design/references/estimation-tables.md",
-      "sha256": "3ac0a42bee12f7261356e9beef63f3c29ce94c122db7e0ac0f2c5353968616ca"
+      "sha256": "7bdada14b34c44cf02ab40148008e6d75c7baf9b5f9dd409fca5e6de69bb7955"
     },
     {
       "path": "se-technical-design/references/resilience-checklist.md",
-      "sha256": "a798c6edb404af6dba3eefaaa5b98ae22179c34fbe3b38e454e9dec79fd218ec"
+      "sha256": "83e99a8817a761c6be21ec5abb0ee48f580f4666b3bf16a713c1e4e1b664db6c"
     },
     {
       "path": "se-technical-design/references/stages-3-5.md",
-      "sha256": "3bf03928f286424ec1a10fd005ed16bb60173feba88da1768b1db8716071324c"
+      "sha256": "a9e9875ef242f912887ad913d4651231b71dd1a31d0be4cf3bb56bf39d81e3c3"
     },
     {
       "path": "se-technical-design/SKILL.md",
-      "sha256": "f5daeb07074ef1e5c1aab2c3ed4893b19ffe89fb01b22f7206221b2f81f68871"
+      "sha256": "16c0886b61a39cb7291633cf8430e74028856cf4f3f6f3981828735d281b4250"
     },
     {
       "path": "se-work-order/SKILL.md",
-      "sha256": "9bb9b166cf9d2a96b2b3e10a3cb55e53cae4d65c86c74ac5eb60624f44a21310"
+      "sha256": "42eec6b9b1150f9086ebd90f6e00edfa1d4345634479a3a49a4f2d7c2ad1fabd"
     }
   ]
 }

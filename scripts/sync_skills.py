@@ -139,20 +139,7 @@ def _copy_skill(source: Path, destination: Path) -> None:
     shutil.copytree(source, destination)
 
 
-def _refuse_to_drop_translation(dest: Path) -> None:
-    """The published skills are a translation; the upstream bundle is not."""
-    if not (dest / MANIFEST).is_file():
-        return
-    translation = read_json(dest / MANIFEST).get("translation")
-    if translation:
-        language = translation.get("language") if isinstance(translation, dict) else translation
-        raise SyncError(f"{dest} holds a translated edition ({language}); installing the bundle would replace it. "
-                        "Use another --dest to compare, or pass --replace-translation to overwrite it")
-
-
-def install(bundle: Path, local: Path, dest: Path, with_extended: bool, replace_translation: bool = False) -> None:
-    if not replace_translation:
-        _refuse_to_drop_translation(dest)
+def install(bundle: Path, local: Path, dest: Path, with_extended: bool) -> None:
     source_manifest = read_json(bundle / MANIFEST)
     required = {"schema_version", "bundle_version", "source_repo", "source_commit", "files"}
     if required - source_manifest.keys():
@@ -233,8 +220,6 @@ def parser() -> argparse.ArgumentParser:
     install_parser.add_argument("--dest", type=Path, required=True)
     install_parser.add_argument("--local", type=Path, default=Path(__file__).resolve().parents[1] / "skills-local")
     install_parser.add_argument("--with-extended", action="store_true")
-    install_parser.add_argument("--replace-translation", action="store_true",
-                                help="Overwrite a translated destination with the bundle's original text")
     check_parser = commands.add_parser("check")
     check_parser.add_argument("--dest", type=Path, required=True)
     return result
@@ -244,8 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
     try:
         if arguments.command == "install":
-            install(arguments.bundle.resolve(), arguments.local.resolve(), arguments.dest.resolve(), arguments.with_extended,
-                    arguments.replace_translation)
+            install(arguments.bundle.resolve(), arguments.local.resolve(), arguments.dest.resolve(), arguments.with_extended)
         else:
             problems = validate(arguments.dest.resolve())
             if problems:
