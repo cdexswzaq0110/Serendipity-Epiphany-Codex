@@ -1,42 +1,42 @@
 ---
 name: se-problem-definition
-description: 定義問題、目標使用者、範圍、成功指標與待確認假設；在構想仍模糊或準備把想法交給下游前使用。
+description: Define the problem, target users, scope, success metrics, and assumptions to confirm. Use while an idea is still vague or before handing it downstream.
 ---
 
-# 問題定義
+# Problem definition
 
-## 何時用／何時不用
+## When to use / when not to use
 
-用於把構想收斂成可驗證的問題，或發現團隊對使用者、範圍與成功的理解不同時。若問題與範圍已由有效契約明確固定，直接做可行性或產品契約；不要用來設計架構或實作。
+Use this to converge an idea into a verifiable problem, or when the team understands the users, scope, or success differently. If a valid contract already fixes the problem and scope, go straight to feasibility or the product contract. Do not use it to design architecture or to implement.
 
-## 步驟
+## Steps
 
-1. 用一句話寫出目前痛點、受影響的人與可觀察後果；先查可取得的事實，不把調查丟回使用者。
-2. 指定主要使用者、使用情境、現行替代方案與最痛的摩擦。
-3. 分開列出「要做」與「不做」，並標示任何會造成重做的邊界缺口。
-4. 定義能量測的成功指標、基線、目標值與觀察期間；未知就標未知。
-5. 列出假設、證據狀態、假設失敗時的影響與最小驗證方法。
-6. 只提出會改變產出的問題；先問錯了會重做的問題，每輪不超過三個需要人決策的問題。
-7. 讓使用者確認問題與範圍，再交給可行性或產品契約。
+1. State in one sentence the current pain, who is affected, and the observable consequence. Look up the facts that can be obtained first; do not push the investigation back onto the user.
+2. Identify the primary user, the usage context, the current alternative, and the most painful friction.
+3. List "in scope" and "out of scope" separately, and flag any boundary gap that would cause rework.
+4. Define measurable success metrics, the baseline, the target value, and the observation period. Mark unknowns as unknown.
+5. List the assumptions, the state of their evidence, the impact if they fail, and the smallest way to verify them.
+6. Ask only questions that would change the output. Start with those where a wrong answer causes rework, and ask for no more than three human decisions per round.
+7. Have the user confirm the problem and scope, then hand over to feasibility or the product contract.
 
-## 輸出要回答的問題
+## Questions the output must answer
 
-- 真正要解的問題是什麼，證據是什麼？
-- 誰在什麼情境受到影響，現行替代方案是什麼？
-- 這一輪做什麼、不做什麼？
-- 成功如何量測，基線與目標是什麼？
-- 哪些是假設、未知與待使用者回答的問題？
+- What is the real problem to solve, and what is the evidence?
+- Who is affected, in what context, and what is the current alternative?
+- What will and will not be done in this round?
+- How is success measured, and what are the baseline and target?
+- Which items are assumptions, unknowns, or questions waiting for the user?
 
-## 驗證
+## Verification
 
-- 問題陳述描述結果而非預設解法。
-- 每個成功指標都有可觀察的量測方法。
-- 範圍同時包含做與不做，且關鍵假設沒有偽裝成事實。
-- 每個問題都能指出不同答案會改變哪一段產出。
+- The problem statement describes an outcome, not a presumed solution.
+- Every success metric has an observable measurement method.
+- The scope includes both what is in and what is out, and no key assumption is disguised as fact.
+- For every question, you can point to the part of the output that a different answer would change.
 
-## 反模式
+## Anti-patterns
 
-- 先選技術再倒推問題。
-- 把「提升體驗」當成不可量測的成功標準。
-- 問使用者可以從程式庫或環境查到的事實。
-- 為了完整而一次盤問大量不影響決策的問題。
+- Choosing the technology first and working backwards to the problem.
+- Treating "improve the experience" as a success criterion although it cannot be measured.
+- Asking the user for facts that can be found in the codebase or environment.
+- Interrogating the user with many questions that do not affect decisions, for the sake of completeness.

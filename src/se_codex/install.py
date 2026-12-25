@@ -124,6 +124,9 @@ def _collect_artifacts(source: Path) -> list[_Artifact]:
 
     for relative in _RUNTIME_FILES:
         files.append((source / relative, Path(".se-codex") / relative))
+    # README.md links to its translations, so installed copies keep that link valid.
+    for translation in _regular_files(source, 'README.*.md'):
+        files.append((translation, Path('.se-codex') / translation.name))
     for document in _regular_files(source / 'docs', '*.md'):
         relative = document.relative_to(source)
         if relative.as_posix() not in _RUNTIME_FILES:

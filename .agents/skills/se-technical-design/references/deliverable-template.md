@@ -1,127 +1,127 @@
-# 系統設計文件模板（Stage 9 交付物）
+# System Design Document Template (Stage 9 deliverable)
 
-固定十節。**第 9 節是這份文件的價值所在**——沒有取捨總表的設計文件只是一個架構圖的說明書。
+Ten fixed sections. **Section 9 is where the value of this document lies**: a design document without a trade-off summary is just a caption for an architecture diagram.
 
 ---
 
 ```markdown
-# <系統名稱> 系統設計文件
+# <System name> System Design Document
 
-- 作者 / 日期 / 版本
-- 狀態：草稿 / 已審閱 / 已定案
+- Author / date / version
+- Status: draft / reviewed / final
 
-## 1. 需求
+## 1. Requirements
 
 ### 1.1 Functional Requirements
-1. 使用者應該能夠 <動詞> <名詞>，<約束>
-（3–5 條；真實工作可多，但標 P0/P1/P2）
+1. Users should be able to <verb> <noun>, <constraint>
+(3–5 items; real work may have more, but mark P0/P1/P2)
 
 ### 1.2 Non-Functional Requirements
-| 面向 | 目標 | 怎麼量 |
+| Aspect | Target | How it is measured |
 |---|---|---|
-| 可用性 | | |
-| 延遲 | p95 / p99 | |
-| 一致性 | 哪些 path 需要什麼保證 | |
-| 規模 | | |
+| Availability | | |
+| Latency | p95 / p99 | |
+| Consistency | Which paths need which guarantees | |
+| Scale | | |
 
 ### 1.3 Out of Scope
-- （明確寫下不做什麼）
+- (write down explicitly what will not be done)
 
-### 1.4 假設與待確認事項
-| 問題 | 我的假設 | 若假設錯誤的影響 | 證據等級 |
+### 1.4 Assumptions and items to confirm
+| Question | My assumption | Impact if the assumption is wrong | Evidence grade |
 |---|---|---|---|
 
-## 2. 規模估算
+## 2. Scale estimation
 
-- 平均 QPS：___，尖峰 QPS：___（讀寫比 ___）
-- 資料量：___ / 天，保留 ___ → 總量 ___
-- Latency budget：___ ms（p95），拆解如下 ...
+- Average QPS: ___, peak QPS: ___ (read/write ratio ___)
+- Data volume: ___ / day, retained for ___ → total ___
+- Latency budget: ___ ms (p95), broken down as follows ...
 
-**第一個瓶頸假設**
-> 我判斷這個系統的第一個瓶頸在 ______，因為 ______。
-> 所以我的設計會優先處理這一層，其他層先用最簡單的做法。
+**First bottleneck hypothesis**
+> I judge that the first bottleneck of this system is in ______, because ______.
+> So my design handles this layer first and starts with the simplest approach for the others.
 
-## 3. 核心實體與資料模型
+## 3. Core entities and data model
 
 ### Core Entities
-| Entity | 主要欄位 | Source of truth | 誰修改 | 生命週期 |
+| Entity | Main fields | Source of truth | Who modifies it | Lifecycle |
 |---|---|---|---|---|
 
 ### Invariants
-1. <在什麼範圍內>，<什麼條件>必須永遠成立　（保護機制見 §7）
+1. <Within what scope>, <what condition> must always hold (see §7 for the protection mechanism)
 
-### 狀態機
-（每個有狀態的 Entity 一個；Terminal state 必須明確）
+### State machine
+(one for each stateful Entity; terminal states must be explicit)
 
-## 4. API 設計
+## 4. API design
 
-### 對外 API
-（每個 endpoint 標註：冪等性、分頁方式、rate limit 維度）
+### External API
+(annotate each endpoint with: idempotency, pagination method, rate limit dimension)
 
-### 內部 API（若有）
+### Internal API (if any)
 
-### 九項 Checklist 掃描結果
-| 項目 | 決策 |
+### Results of the nine-item checklist
+| Item | Decision |
 |---|---|
 | Resource / Action / Consistency / Idempotency / Pagination / Versioning / Security / Rate limit / Observability | |
 
-## 5. 架構總覽
+## 5. Architecture overview
 
-### 架構圖（文字版即可）
+### Architecture diagram (a text version is fine)
 
-### 每條 FR 的流程
-（一條 FR = 一段編號流程）
+### Flow for each FR
+(one FR = one numbered flow)
 
-### 每個元件的存在理由
-| 元件 | 解決什麼問題 | **引入什麼新問題** |
+### Why each component exists
+| Component | What problem it solves | **What new problem it introduces** |
 |---|---|---|
 
-## 6. 深入設計（Deep Dives）
+## 6. Deep Dives
 
-（2–3 個，每個五段：問題 / 方案比較 / 選擇與理由 / 代價 / 怎麼驗證）
+(2–3 of them, each with five parts: problem / option comparison / choice and reason / cost / how to verify)
 
-## 7. 資料層決策
+## 7. Data layer decisions
 
-### 存哪裡
-| 資料 | 存在哪 | 為什麼 | Access pattern |
+### Where to store it
+| Data | Stored where | Why | Access pattern |
 
-### 怎麼分（Partitioning / Sharding）
-（真的需要嗎？shard key 三條件 + 強一致操作能否留單 shard）
+### How to partition it (Partitioning / Sharding)
+(Is it really needed? The three shard key conditions + whether strongly consistent operations can stay in a single shard)
 
-### 怎麼複製（Replication）
-（架構選擇 + 同步策略 + Read-After-Write 怎麼處理）
+### How to replicate it (Replication)
+(architecture choice + synchronization strategy + how Read-After-Write is handled)
 
-### 怎麼一致（Consistency）
-| Path | 讀到舊資料的後果 | 選擇 | 保護機制 |
+### How to keep it consistent (Consistency)
+| Path | Consequence of reading stale data | Choice | Protection mechanism |
 
-### Invariant → 保護機制對照
-| Invariant（§3） | 保護機制 |
+### Invariant → protection mechanism
+| Invariant (§3) | Protection mechanism |
 |---|---|
 
-## 8. 韌性與可觀測性
+## 8. Resilience and observability
 
-（檢查表結果 + 關鍵指標與告警門檻）
+(checklist results + key metrics and alert thresholds)
 
-| 指標 | 門檻 | 告警給誰 | 對症狀還是對原因 |
+| Metric | Threshold | Who is alerted | On the symptom or on the cause |
 |---|---|---|---|
 
-## 9. 取捨總表　← 這一節是文件的價值所在
+## 9. Trade-off summary  ← this section is where the value of the document lies
 
-| 決策 | 選擇 | 放棄了什麼 | 什麼情況下要重新評估 |
+| Decision | Choice | What was given up | When to re-evaluate |
 |---|---|---|---|
 
-## 10. 風險與未涵蓋
+## 10. Risks and what is not covered
 
-- 這一版不涵蓋：
-- 已知風險：
-- 下一步：
+- Not covered in this version:
+- Known risks:
+- Next steps:
 ```
 
 ---
 
-## 寫作提醒
+## Writing reminders
 
-- **每個結論帶證據等級**（`rules/evidence-grades.md`）：估算數字是**推論**，壓測數字才是**已確認**。把估算寫得像實測是這份文件最容易犯的錯。
-- **語域**：§1 用 L1 業務語言，§3–§8 用 L3 工程語言，§2 與 §9 是 L2 橋接（`rules/register.md`）。
-- **第 10 節不是免責聲明**，是給接手的人的地圖。寫「已知風險：無」通常代表沒認真想。
-- 不把 secrets、API key、個資、真實 endpoint 寫進文件。
+- **Give every conclusion an evidence grade** (`rules/evidence-grades.md`): an estimated number is **inferred**; only a load-test number is **confirmed**. Writing estimates as if they were measurements is the easiest mistake to make in this document.
+- **Register**: §1 uses L1 business language, §3–§8 use L3 engineering language, and §2 and §9 are the L2 bridge (`rules/register.md`).
+- **Section 10 is not a disclaimer**; it is a map for the person taking over. Writing "known risks: none" usually means nobody thought it through.
+- Do not write secrets, API keys, personal data, or real endpoints into the document.

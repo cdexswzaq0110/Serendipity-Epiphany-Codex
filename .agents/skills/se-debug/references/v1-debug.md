@@ -1,122 +1,122 @@
-> 2.1.0 起 `se-debug（v1）` 併入 `se-debug`；本檔是原 skill 的完整內文，原樣保留，只修正搬家後的相對連結。
+> As of 2.1.0, `se-debug (v1)` is merged into `se-debug`. This file is the full text of the original skill, translated into English for this edition; the relative links were corrected after the move.
 
-# Debug — 除錯迴圈
+# Debug — The Debugging Loop
 
-**沒有可重現的失敗就不要改 code。** 猜著改會產生兩個結果：碰巧好了（你不知道為什麼，所以它會回來），或沒好（你現在有兩個變數了）。
+**Do not change code without a reproducible failure.** Changing by guesswork has two outcomes: it happens to work (you do not know why, so it will come back), or it does not (you now have two variables).
 
-## 迴圈
+## The loop
 
 ```
-1. 紅   — 做出一個會為這個 bug 失敗的迴圈
-2. 縮   — 把它最小化到只剩必要條件
-3. 猜   — 提一個可證偽的假設
-4. 測   — 加儀器去區辨這個假設的真偽
-5. 修   — 修根因，不修症狀
-6. 綠   — 迴圈變綠，且回歸測試留下來
+1. Red      — build a loop that fails because of this bug
+2. Shrink   — minimize it until only the necessary conditions remain
+3. Guess    — propose one falsifiable hypothesis
+4. Measure  — add instrumentation that tells whether the hypothesis is true
+5. Fix      — fix the root cause, not the symptom
+6. Green    — the loop turns green, and the regression test stays
 ```
 
-**每一階做完才進下一階。** 跳過第 1 階是最常見也最貴的錯誤。
+**Finish each stage before entering the next.** Skipping stage 1 is the most common and the most expensive mistake.
 
 ---
 
-### 1. 紅
+### 1. Red
 
-做出一個**每次都會失敗**的東西：一個測試、一個腳本、一串指令。
+Build something that **fails every time**: a test, a script, or a sequence of commands.
 
-「迴圈是紅的」是一個**二元的可觀察狀態**——它為這個 bug 失敗，或者沒有。這比「我大概重現了」精確，而精確在這裡就是全部。
+"The loop is red" is a **binary, observable state**: it either fails because of this bug or it does not. That is more precise than "I more or less reproduced it", and here precision is everything.
 
-做不出紅 → 你還不知道 bug 是什麼。回去收集：什麼輸入、什麼環境、什麼版本、什麼時候開始的。
+If you cannot get to red, you do not yet know what the bug is. Go back and collect facts: which input, which environment, which version, and when it started.
 
-間歇性失敗 → 先找出讓它穩定失敗的條件（順序、並行度、時間、資料量）。找不到就先把重現率量出來（20 次跑幾次紅）。
+For an intermittent failure, first find the conditions that make it fail reliably (order, concurrency, timing, data volume). If you cannot find them, first measure the reproduction rate (how many of 20 runs are red).
 
-### 2. 縮
+### 2. Shrink
 
-一次拿掉一個東西，保持紅。
+Remove one thing at a time and keep it red.
 
-拿掉之後變綠 → **那個東西是必要條件**，放回去，記下來。
+If removing something turns it green, **that thing is a necessary condition**. Put it back and write it down.
 
-縮到最後剩下的就是這個 bug 的**充要條件**。這一步做完，通常假設已經自己浮出來了。
+What is left at the end is the **necessary and sufficient condition** for this bug. By the time this step is done, the hypothesis has usually surfaced on its own.
 
-### 3. 猜
+### 3. Guess
 
-寫下**一個**可證偽的假設：
+Write down **one** falsifiable hypothesis:
 
 ```
-假設：<機制>。
-如果為真，<某個可觀察的東西>會是 <某個值>。
-如果為假，它會是 <另一個值>。
+Hypothesis: <mechanism>.
+If true, <some observable> will be <some value>.
+If false, it will be <another value>.
 ```
 
-**沒有區辨力的假設不算假設**（「大概是快取的問題」）。
+**A hypothesis that cannot discriminate is not a hypothesis** ("it is probably a cache problem").
 
-### 4. 測
+### 4. Measure
 
-加儀器去看那個可觀察的東西：log、斷點、`print`、時間戳、狀態 dump。
+Add instrumentation to see that observable: logs, breakpoints, `print`, timestamps, state dumps.
 
-**先看，再改。** 這一階的產出是一個事實【已確認】，不是一份修改。
+**Look first, then change.** The output of this stage is a fact [confirmed], not a modification.
 
-假設被推翻 → 回第 3 階，寫下一個。**推翻的假設要記下來**——它是 `dead_end` 型的 Lesson 材料。
+If the hypothesis is refuted, go back to stage 3 and write the next one. **Record refuted hypotheses**: they are material for a `dead_end` Lesson.
 
-### 5. 修
+### 5. Fix
 
-**修根因，不修症狀。**
+**Fix the root cause, not the symptom.**
 
-一份回報命名的是症狀。grep 你要動的那個函式的**每一個呼叫者**：在共用函式修一次，比每個呼叫端各補一次的 diff 更小；只補 Process 上寫的那條路徑，會留下一個還壞著的手足呼叫者。
+A report names a symptom. Grep **every caller** of the function you are about to change. Fixing the shared function once is a smaller diff than patching every call site. Patching only the path named in the ticket leaves a sibling caller that is still broken.
 
-修完問一次：**這個 bug 屬於哪一族？** 同一個錯誤假設會生出一整族的坑。
+After fixing, ask once: **which family does this bug belong to?** One wrong assumption breeds a whole family of traps.
 
-### 6. 綠
+### 6. Green
 
-- 原本的紅迴圈變綠。
-- **回歸測試留下來**——放在 `se-design` 確認過的接縫上，不是隨手找個地方。
-- 一個「不會因為這個 bug 而紅」的回歸測試等於沒有（見 `se-spec-review` 完整做法裡的 Test That Cannot Fail）。
+- The original red loop turns green.
+- **The regression test stays**, placed at a seam confirmed by `se-design`, not wherever is convenient.
+- A regression test that would not turn red for this bug is worth nothing (see Test That Cannot Fail in the full procedure of `se-spec-review`).
 
 ---
 
-## 三次規則
+## The rule of three
 
-**同一個 bug 修到第三次 → 停止改 code。**
+**When you reach the third fix for the same bug, stop changing code.**
 
-不是繼續試，是：
+Do not keep trying. Instead:
 
-1. 講出你一直在假設、但可能是錯的那件事。
-2. **去補外部訊號**（見下）——第 1 步告訴你該讀什麼，這一步才有方向。
-3. 問一個診斷問題（給人，或給自己）。
-4. **寫一則 Lesson**（`se-epiphany`）——修三次的東西，第四次一定還會來。
+1. State the thing you have been assuming all along that may be wrong.
+2. **Go and gather external signal** (see below). Step 1 tells you what to read, which gives this step its direction.
+3. Ask one diagnostic question (to a person, or to yourself).
+4. **Write a Lesson** (`se-epiphany`). Something fixed three times will certainly come back a fourth.
 
-### 補訊號：只讀不改的一段
+### Gathering signal: a read-only pass
 
-**用同樣的資訊再試一次，不是重試，是同一次呼叫。** 第三次還在原地，缺的通常不是嘗試次數，是這個 codebase 以外的事實。
+**Trying again with the same information is not a retry; it is the same call.** If you are still in the same place the third time, what is missing is usually not more attempts but facts from outside this codebase.
 
-開一段**只讀不改**的工作，依序看：官方文件的那一節 → 依賴的實際原始碼（裝在本機的那份，不是記憶中的 API）→ 用同一套依賴的參考專案怎麼寫。
+Start a **read-only** pass and look, in order, at: the relevant section of the official documentation → the actual source of the dependency (the copy installed on this machine, not the API you remember) → how a reference project using the same dependencies does it.
 
-三件事讀完輸出三行，然後才回第 3 階提假設：
+After reading all three, output three lines, and only then return to stage 3 to form a hypothesis:
 
 ```text
-根因候選：<機制，可證偽>                    【推論】
-選項：<A / B，各自放棄什麼>
-下一步：<回到哪一階，要驗哪個可觀察量>
+Root-cause candidate: <mechanism, falsifiable>                    [inferred]
+Options: <A / B, and what each gives up>
+Next step: <which stage to return to, and which observable to check>
 ```
 
-**沒有產出這三行就不算補完訊號**——讀了一輪但假設沒變，等於沒讀。
+**Without these three lines, the signal has not been gathered.** If you read for a round and the hypothesis did not change, it is as if you had not read.
 
-隔離層級照 `se-scheduling` 的判準：只讀不寫工作樹 → Thread（`thread-scout` 適合「這個東西在哪」型的問題）；要換乾淨 context 才讀得下去 → Process。
+Choose the isolation level by the criteria in `se-scheduling`: reading without writing the working tree → Thread (`thread-scout` suits "where is this thing" questions); reading that needs a clean context → Process.
 
-## 反模式
+## Anti-patterns
 
-| 不要 | 因為 |
+| Do not | Because |
 |---|---|
-| 有猜測就先改，邊改邊看 | 每改一次就多一個變數 |
-| 卡住就換個寫法再試一次 | 資訊沒變，結果的分布就沒變。先補訊號 |
-| 同時改兩個地方 | 好了也不知道是哪個 |
-| 加一個 `try/catch` 讓錯誤不見 | 那不是修好，是把爆炸點搬到更遠的地方 |
-| 加 `sleep` 讓 flaky 測試變綠 | 條件式等待，不是時間式等待 |
-| 只修 Process 上寫的那條路徑 | 手足呼叫者還壞著 |
-| 沒留回歸測試就宣告完成 | 它會回來，而且下次沒人記得 |
+| Change on a guess and watch as you go | Each change adds another variable |
+| Rewrite it another way and try again when stuck | If the information has not changed, neither has the distribution of outcomes. Gather signal first |
+| Change two places at once | Even if it works, you will not know which one did it |
+| Add a `try/catch` to make the error disappear | That is not a fix; it moves the explosion further away |
+| Add a `sleep` to turn a flaky test green | Wait on a condition, not on time |
+| Fix only the path named in the ticket | The sibling callers are still broken |
+| Declare completion without leaving a regression test | It will come back, and next time nobody will remember |
 
-## 完成條件
+## Completion criteria
 
-- 有一個**曾經為這個 bug 變紅**的迴圈，且現在是綠的。
-- 根因已命名，且已檢查同一個共用函式的其他呼叫者。
-- 回歸測試留在已確認的接縫上。
-- 走了三次規則的，已寫 Lesson。
+- There is a loop that **once turned red because of this bug** and is now green.
+- The root cause is named, and the other callers of the same shared function have been checked.
+- The regression test sits at a confirmed seam.
+- If the rule of three was invoked, a Lesson has been written.

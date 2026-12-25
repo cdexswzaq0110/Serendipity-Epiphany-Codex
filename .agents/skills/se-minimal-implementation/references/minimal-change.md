@@ -1,126 +1,126 @@
-> 2.1.0 起 `se-minimal-change` 併入 `se-minimal-implementation`；本檔是原 skill 的完整內文，原樣保留，只修正搬家後的相對連結。
+> As of 2.1.0, `se-minimal-change` is merged into `se-minimal-implementation`. This file is the full text of the original skill, translated into English for this edition; the relative links were corrected after the move.
 
-# Minimal Change — 最小實作階梯
+# Minimal Change — The Minimal Implementation Ladder
 
-**最好的程式碼是沒寫的那行。** 最小化的是**產出**，不是**理解**。
+**The best code is the line you did not write.** What gets minimized is the **output**, not the **understanding**.
 
-## 階梯
+## The ladder
 
-寫任何程式碼之前，停在**第一個成立**的階：
+Before writing any code, stop at the **first rung that holds**:
 
 ```
-1. 這需要存在嗎？          → 不需要：跳過（YAGNI）
-2. 這個 codebase 已經有？   → 沿用既有 helper／util／pattern，不要重寫
-3. 標準庫做得到？          → 用它
-4. 平台原生功能覆蓋？      → 用它
-5. 已安裝的依賴解得掉？    → 用它
-6. 能寫成一行？            → 寫成一行
-7. 到這裡才：寫最小可動的  → 只寫任務需要的
+1. Does this need to exist?             → No: skip it (YAGNI)
+2. Does this codebase already have it?  → Reuse the existing helper / util / pattern; do not rewrite it
+3. Can the standard library do it?      → Use it
+4. Does a native platform feature cover it? → Use it
+5. Does an installed dependency solve it?   → Use it
+6. Can it be one line?                  → Write one line
+7. Only now: write the smallest thing that works → Write only what the task needs
 ```
 
-**階梯在你理解問題之後才跑，不是取代理解。** 先讀任務、讀它會碰到的程式碼、追一次真實流程，然後才爬。
+**The ladder runs after you understand the problem; it does not replace understanding.** Read the task first, read the code it will touch, trace the real flow once, and then climb.
 
-> 一個你不理解的小 diff 不是最小變更，是**第二個 bug 穿著效率的外衣**。
+> A small diff you do not understand is not a minimal change. It is **a second bug wearing the coat of efficiency**.
 
-## 第 0 階：這件事需要模型嗎
+## Rung 0: does this need a model?
 
-**最好的模型呼叫是沒發出的那次。** 階梯管「要不要寫程式」，這一階管**更前面**的問題：這件事該由誰執行。
+**The best model call is the one never made.** The ladder decides "whether to write code". This rung handles an **earlier** question: who should carry out this work.
 
-判準跟 Serendipity 的 `.claude/ABLATION.md`「機械化優先」同一條（這份 reference 會被裝進 Agora、Codex 等其他位置，所以不用相對連結），只是套在任務層而不是常駐面：
+The criterion is the same as "mechanize first" in Serendipity's `.claude/ABLATION.md` (this reference is installed into Agora, Codex, and other locations, so it uses no relative link), applied to the task level rather than to always-loaded instructions:
 
-**判定條件寫得成 shell 的 → 腳本。需要語意理解的 → 才輪到模型。**
+**If the pass condition can be written as shell → a script. If it needs semantic understanding → only then a model.**
 
-| 這類工作 | 交給 | 為什麼 |
+| Kind of work | Give it to | Why |
 |---|---|---|
-| rename、grep、格式檢查、lint、test、build | 腳本／`package.json`／`Makefile`／CI／hook | 確定性：每次結果一樣，不花 context，模型配不配合都會執行 |
-| 語意判讀、架構取捨、模糊需求、命名 | 模型 | 沒有可寫成 shell 的判定條件 |
+| rename, grep, format checks, lint, test, build | Script / `package.json` / `Makefile` / CI / hook | Deterministic: the same result every time, no context spent, and it runs whether or not the model cooperates |
+| Semantic interpretation, architecture trade-offs, vague requirements, naming | Model | No pass condition can be written as shell |
 
-同一件確定性的工作叫模型做，付三份成本：token、延遲，以及**它可能每次判得不一樣**。一個 `grep -rn` 不會今天說有明天說沒有。
+Asking a model to do deterministic work costs three times over: tokens, latency, and **it may judge differently each time**. A `grep -rn` does not say yes today and no tomorrow.
 
-> **Probabilistic inside, deterministic at the edges.** 模型在裡面做判斷，邊界上由確定性的東西把關。
+> **Probabilistic inside, deterministic at the edges.** The model makes judgments inside, and deterministic things guard the boundary.
 
-**已經寫成腳本的，驗證時就跑它**，不要叫模型「看一下對不對」——那等於把一個確定性的 gate 換回機率性的。
+**If a check is already a script, run it when verifying.** Do not ask a model to "see whether it looks right"; that swaps a deterministic gate back to a probabilistic one.
 
-## Bug 修復 = 根因，不是症狀
+## Bug fix = root cause, not symptom
 
-一份回報命名的是**症狀**。
+A report names a **symptom**.
 
-grep 你要動的那個函式的**每一個呼叫者**，在共用函式修一次——那裡加一道 guard，diff 比每個呼叫端各加一道小；只補 Process 上寫的那條路徑，會留下一個還壞著的手足呼叫者。
+Grep **every caller** of the function you are about to change and fix it once in the shared function. One guard there is a smaller diff than one at every call site. Patching only the path named in the ticket leaves a sibling caller that is still broken.
 
-## 規則
+## Rules
 
-- 沒有被明確要求的抽象，不要加。
-- 能避免就不加新依賴。
-- 沒人要的樣板不要寫。
-- **刪除優於新增。無聊優於聰明。檔案越少越好。**
-- 最短可動 diff 獲勝——但只在你理解問題之後。放錯位置的最小改動不是最小變更，是第二個 bug。
-- 兩個標準庫做法長度一樣時，選**邊界案正確**的那個。目標是少寫程式，不是選比較脆的演算法。
+- Do not add an abstraction that was not explicitly requested.
+- Do not add a new dependency if it can be avoided.
+- Do not write boilerplate nobody asked for.
+- **Deleting beats adding. Boring beats clever. The fewer files, the better.**
+- The shortest working diff wins, but only after you understand the problem. The smallest change in the wrong place is not a minimal change; it is a second bug.
+- When two standard-library approaches are equally long, choose the one that is **correct at the edge cases**. The goal is to write less code, not to pick the more fragile algorithm.
 
-## 五件不得省略的事
+## Things that must never be skipped
 
-| 領域 | 為什麼 |
+| Area | Why |
 |---|---|
-| **理解問題** | 讀完、追完真實流程，才選階 |
-| **信任邊界的輸入驗證** | 外部進來的東西沒驗過就是洞 |
-| **會造成資料遺失的錯誤處理** | 這類失敗沒有回頭路 |
-| **安全** | 同上 |
-| **無障礙** | 補回來的成本遠高於一開始就做 |
-| **真實硬體需要的校準** | 平台從來不等於規格書：時鐘會漂、感測器會偏 |
-| **任何被明確要求的東西** | 使用者要的就是範圍 |
+| **Understanding the problem** | Finish reading and tracing the real flow before choosing a rung |
+| **Input validation at trust boundaries** | Anything from outside that is not validated is a hole |
+| **Error handling that prevents data loss** | There is no way back from this kind of failure |
+| **Security** | Same as above |
+| **Accessibility** | Adding it back later costs far more than doing it from the start |
+| **Calibration that real hardware needs** | The platform never equals the datasheet: clocks drift and sensors are biased |
+| **Anything explicitly requested** | What the user asked for is the scope |
 
-**沒有檢查的最小實作是未完成的。** 非平凡的邏輯留下**一個可跑的檢查**——最小的、邏輯壞掉就會失敗的那個（一個 assert 式自測或一個小測試檔；不要框架、不要 fixture）。一行的瑣碎邏輯不需要測試。
+**A minimal implementation without a check is unfinished.** Non-trivial logic leaves behind **one runnable check**: the smallest one that fails when the logic breaks (an assert-style self-test or one small test file; no framework, no fixtures). Trivial one-line logic needs no test.
 
-## 刻意簡化要標記
+## Mark deliberate simplification
 
-真的切了一個角、而且有已知天花板（全域鎖、O(n²) 掃描、粗糙啟發式）時，留一行標記：
+When you really cut a corner and it has a known ceiling (a global lock, an O(n²) scan, a rough heuristic), leave a one-line marker:
 
 ```python
-# DEBT: 全表掃描，資料量 > 10k 會慢。升級：加索引或改增量比對
+# DEBT: full table scan, slow when rows > 10k. Upgrade: add an index or compare incrementally
 ```
 
-格式：`DEBT: <天花板>，升級：<觸發條件或路徑>`
+Format: `DEBT: <ceiling>. Upgrade: <trigger or path>`
 
-**沒有升級路徑的標記會爛掉。** 定期用 `se-epiphany` 回顧時一併掃：
+**A marker without an upgrade path rots.** Scan for them during regular `se-epiphany` retrospectives:
 
 ```bash
 grep -rnE '(#|//|--) ?DEBT:' . --exclude-dir={node_modules,.git,dist,build}
 ```
 
-輸出一行一則：`<檔案>:<行號>，<簡化了什麼>。天花板：<限制>。升級：<觸發>。`
-沒寫升級觸發的標 `no-trigger`——那些是會靜靜腐爛的。
-結尾：`<N> 個標記，其中 <M> 個沒有觸發條件。`
+Output one line each: `<file>:<line>, <what was simplified>. Ceiling: <limit>. Upgrade: <trigger>.`
+Label those without an upgrade trigger `no-trigger`; those are the ones that quietly rot.
+End with: `<N> markers, of which <M> have no trigger.`
 
-## 過度工程審查
+## Over-engineering review
 
-審查一份 diff 時，一行一個發現：`<檔案>:L<行號>: <標籤> <什麼>。<用什麼取代>。`
+When reviewing a diff, write one finding per line: `<file>:L<line>: <tag> <what>. <what to replace it with>.`
 
-| 標籤 | 抓什麼 | 取代成 |
+| Tag | What it catches | Replace with |
 |---|---|---|
-| `delete:` | 死碼、用不到的彈性、投機功能 | 沒有 |
-| `stdlib:` | 手刻了標準庫已有的東西 | 點名那個函式 |
-| `native:` | 依賴或程式碼在做平台已經會的事 | 點名那個原生功能 |
-| `yagni:` | 只有一個實作的抽象、沒人設定的 config、只有一個呼叫者的層 | 內聯回去 |
-| `shrink:` | 同樣邏輯，更少行 | 寫出更短的形式 |
+| `delete:` | Dead code, unused flexibility, speculative features | Nothing |
+| `stdlib:` | Hand-written code the standard library already has | Name the function |
+| `native:` | A dependency or code doing what the platform already does | Name the native feature |
+| `yagni:` | An abstraction with one implementation, config nobody sets, a layer with one caller | Inline it |
+| `shrink:` | Same logic, fewer lines | Write out the shorter form |
 
-範例：
+Example:
 
 ```
-L12-38: stdlib: 27 行的驗證 class。email 有沒有 "@"，一行，真正的驗證是確認信。
-L4:     native: 為了一次格式化引入 moment.js。Intl.DateTimeFormat，0 依賴。
-repo.py:L88: yagni: AbstractRepository 只有一個實作。內聯回去，等第二個出現再說。
-L52-71: delete: 對冪等的本地呼叫包了 retry。不需要取代物。
+L12-38: stdlib: a 27-line validation class. Whether the email contains "@" is one line; the real validation is the confirmation email.
+L4:     native: pulls in moment.js for one formatting call. Intl.DateTimeFormat, 0 dependencies.
+repo.py:L88: yagni: AbstractRepository has one implementation. Inline it until a second one appears.
+L52-71: delete: wraps a retry around an idempotent local call. Needs no replacement.
 ```
 
-結尾只給一個數字：`net: -<N> 行可省。` 沒東西可砍就寫 `已達最小，出貨。` 然後停。
+End with a single number: `net: -<N> lines possible.` If there is nothing to cut, write `Already minimal, ship it.` and stop.
 
-**範圍限定在過度工程。** 正確性 bug、安全漏洞、效能問題**明確在範圍外**——那些走 `se-two-axis-review`。一個 assert 式自測是本 skill 的最低標，**永遠不要把它列為可刪除**。
+**The scope is limited to over-engineering.** Correctness bugs, security vulnerabilities, and performance problems are **explicitly out of scope**; those go through `se-two-axis-review`. One assert-style self-test is this skill's minimum, so **never list it as deletable**.
 
-本 skill 只列出，不套用。要套用時明說。
+This skill only lists; it does not apply. Say so explicitly if you want the changes applied.
 
-## 一個接縫的判準
+## Criterion for a seam
 
-抽象值不值得存在，用刪除測試：
+Use the deletion test to decide whether an abstraction deserves to exist:
 
-**想像把這個模組刪掉。** 複雜度消失了 → 它只是個 pass-through，刪。複雜度在 N 個呼叫者身上重新出現 → 它在賺錢，留。
+**Imagine deleting this module.** If the complexity disappears, it was only a pass-through: delete it. If the complexity reappears in N callers, it is earning its keep: leave it.
 
-**一個 adapter 代表假接縫，兩個才是真的。** 沒有東西真的在跨它變化，就不要開接縫——單一實作的接縫是投機的通用性穿了架構的外衣。
+**One adapter means a fake seam; two mean a real one.** If nothing actually varies across it, do not open a seam. A seam with a single implementation is speculative generality wearing the coat of architecture.

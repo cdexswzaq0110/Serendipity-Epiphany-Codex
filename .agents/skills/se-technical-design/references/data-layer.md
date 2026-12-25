@@ -1,45 +1,45 @@
-# Stage 7：資料層決策
+# Stage 7: Data Layer Decisions
 
-四個問題**必須全部回答**。走到 Stage 7 才讀這一份。
+All four questions **must be answered**. Read this document only when you reach Stage 7.
 
 ---
 
-### ① 存哪裡
+### ① Where to store it
 
-對每一類資料問：OLTP 還是 OLAP？資料形狀？存取模式？
+For each kind of data, ask: OLTP or OLAP? What shape is the data? What is the access pattern?
 
-| 資料 | 存在哪 | 為什麼 | Access pattern |
+| Data | Stored where | Why | Access pattern |
 |---|---|---|---|
 
-### ② 怎麼分
+### ② How to partition it
 
-**先問：真的需要 shard 嗎？** 資料量 < 幾 TB、QPS 幾千 → 先調 index／cache／read replica。逼近 ~50TiB、寫入 > 10k TPS、未快取讀取要求 < 5ms、需跨區佈署 → 才考慮。
+**First ask: is sharding really needed?** Data volume < a few TB and QPS in the thousands → tune indexes / cache / read replicas first. Consider sharding only when approaching ~50 TiB, writes > 10k TPS, uncached reads must be < 5 ms, or cross-region deployment is needed.
 
-Shard key 三條件 + 一個額外檢查：高基數 · 分布均勻 · 對齊查詢模式 · **強一致性操作能不能留在單 shard**（最重要）。
+Three conditions for a shard key plus one extra check: high cardinality · even distribution · aligned with query patterns · **whether strongly consistent operations can stay in a single shard** (the most important).
 
-⚠️ 不同資料模型可以有不同 shard key。
+⚠️ Different data models can have different shard keys.
 
-### ③ 怎麼複製
+### ③ How to replicate it
 
-讀多寫少 → Single-Leader + read replica。多 DC 寫入／協作編輯 → Multi-Leader + 衝突解決。高可用寫入、可接受最終一致 → Leaderless quorum。
+Read-heavy, write-light → Single-Leader + read replicas. Multi-DC writes / collaborative editing → Multi-Leader + conflict resolution. Highly available writes with acceptable eventual consistency → Leaderless quorum.
 
-金融／庫存 → 半同步。一般 → 非同步 + 處理 replication lag 三問題。
+Finance / inventory → semi-synchronous. General → asynchronous + handling of the three replication lag problems.
 
-**必答：Read-After-Write 怎麼處理？** 自己的資料讀 primary／追蹤 LSN／短暫讀 primary 視窗。
+**Must answer: how is Read-After-Write handled?** Read your own data from the primary / track the LSN / a brief window of reading from the primary.
 
-### ④ 怎麼一致
+### ④ How to keep it consistent
 
-**把系統拆成 path，逐一決定**——這是七條鐵律第 3 條的落地：
+**Break the system into paths and decide one by one.** This is the third of the seven iron rules put into practice:
 
-| Path | 讀到舊資料的後果 | 選擇 | 保護機制 |
+| Path | Consequence of reading stale data | Choice | Protection mechanism |
 |---|---|---|---|
-| Booking | 超賣、不可逆 | CP | transaction + unique constraint |
-| Browse | 短暫看到舊價格 | AP | cache + 短 TTL |
-| Search | 剛下架的還看得到 | AP | 但 booking 前回 source of truth 驗證 |
+| Booking | Overselling, irreversible | CP | transaction + unique constraint |
+| Browse | Briefly sees an old price | AP | cache + short TTL |
+| Search | Can still see something just delisted | AP | but verify against the source of truth before booking |
 
-跨服務時：❌ 不要硬套 2PC ✅ Transactional Outbox + Saga + Idempotency。
+Across services: ❌ do not force 2PC ✅ Transactional Outbox + Saga + Idempotency.
 
-**產出必含 Invariant → 保護機制對照表。**
+**The output must include an Invariant → protection mechanism table.**
 
 ---
 

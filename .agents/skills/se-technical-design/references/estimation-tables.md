@@ -1,27 +1,27 @@
-# Stage 2 估算查表
+# Stage 2 Estimation Lookup Tables
 
-判斷第一個瓶頸、以及決定擴展手段時查這兩張。
+Look at these two when judging the first bottleneck and deciding how to scale.
 
 ---
 
-**Step 4：同樣是 10k QPS，不同系統痛點完全不同**
+**Step 4: at the same 10k QPS, different systems hurt in completely different places**
 
-| 系統形狀 | 第一個瓶頸 |
+| System shape | First bottleneck |
 |---|---|
-| 讀多寫少的 redirect／內容頁 | cache hit rate、hot key、network bandwidth |
-| 有限資源競爭（訂房、搶 Process） | row lock、transaction duration、overbooking |
-| 撮合／排序敏感（交易、聊天） | 同一 key 的 ordering、fan-out、hot partition |
-| 長任務（轉碼、LLM 推論） | worker capacity、queue lag、retry、timeout |
-| 高頻位置／訊號上報 | 寫入吞吐（>10k/s DB 撐不住）、geo 查詢效率 |
-| 海量聚合分析 | 全表掃描、OLTP 與分析爭資源 |
+| Read-heavy redirect / content pages | cache hit rate, hot key, network bandwidth |
+| Contention for limited resources (room booking, ticket rushes) | row lock, transaction duration, overbooking |
+| Matching / ordering-sensitive (trading, chat) | ordering within one key, fan-out, hot partition |
+| Long tasks (transcoding, LLM inference) | worker capacity, queue lag, retry, timeout |
+| High-frequency location / signal reporting | write throughput (a DB cannot sustain >10k/s), geo query efficiency |
+| Massive aggregate analytics | full table scans, OLTP and analytics competing for resources |
 
-**Step 5：症狀 → 先想什麼，不要太早跳到什麼**
+**Step 5: symptom → what to think of first, and what not to jump to too early**
 
-| 症狀 | 先想 | 不要太早跳到 |
+| Symptom | Think of first | Do not jump too early to |
 |---|---|---|
-| 熱門 read 很多 | Cache、read replica、materialized view | Sharding |
-| 單一 row／key 被搶 | Lock、conditional update、queue by key | 更多 app servers |
-| 寫入尖峰但可延遲 | Queue、batch、backpressure | 同步寫入所有下游 |
-| 資料量影響維運 | Partition、archive、backup | 一開始就多 shard |
-| 跨 region latency 高 | Regional cache、read replica、async replication | 每個操作都強同步跨區 |
+| Many hot reads | Cache, read replica, materialized view | Sharding |
+| Contention on a single row / key | Lock, conditional update, queue by key | More app servers |
+| Write peaks that can be deferred | Queue, batch, backpressure | Writing synchronously to every downstream |
+| Data volume affects operations | Partition, archive, backup | Many shards from the start |
+| High cross-region latency | Regional cache, read replica, async replication | Strong cross-region synchronization for every operation |
 

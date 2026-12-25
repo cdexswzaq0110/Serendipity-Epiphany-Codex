@@ -1,31 +1,31 @@
-# Deep Dive 模式庫
+# Deep Dive Pattern Library
 
-挑好 2–3 個瓶頸之後，查這裡找對應的模式與可直接套的組合。
+After choosing 2–3 bottlenecks, look here for the matching patterns and combinations that can be applied directly.
 
 ---
 
-### 症狀 → 模式對照
+### Symptom → pattern
 
-| 症狀 | 套用模式 |
+| Symptom | Pattern to apply |
 |---|---|
-| 同樣的答案被問太多次 | Scaling Reads：index → query shape → denormalize → replica → cache → CDN |
-| 太多狀態變更、每種需要的保證不同 | Scaling Writes：把寫入分四類走不同管線 |
-| 一個請求無法在 HTTP timeout 內完成 | Long Running Tasks：Job/JobRun + Watcher + Queue + Worker |
-| bytes 很大但查詢的是 metadata | Large Blobs：拆五條路徑 + presigned URL + multipart |
-| 資料變了 client 要很快知道 | Real-time Updates：兩個 hop |
-| 需要相關性排序而非精確比對 | Search：CDC indexing pipeline + BM25 + boosting |
-| 從原始事件提取洞察 | Data Pipeline：batch vs stream + CDC / fan-out / enrichment |
-| LLM 需要權威／即時／專有知識 | RAG：ingestion → hybrid retrieval → rerank → grounded generation |
-| 多人搶同一個有限資源 | Contention：atomic update → row lock → OCC → 預留機制 |
-| 流量超過系統上限 | Overload Protection：六層防護 |
-| 外部依賴不穩定 | Reliable Delivery：timeout → retry → idempotency → backoff+jitter → failover → fallback |
+| The same answer is requested too many times | Scaling Reads: index → query shape → denormalize → replica → cache → CDN |
+| Too many state changes, each needing different guarantees | Scaling Writes: split writes into four classes with different pipelines |
+| A request cannot finish within the HTTP timeout | Long Running Tasks: Job/JobRun + Watcher + Queue + Worker |
+| The bytes are large but queries are on metadata | Large Blobs: split into five paths + presigned URL + multipart |
+| Clients must learn quickly that data has changed | Real-time Updates: two hops |
+| Relevance ranking is needed rather than exact matching | Search: CDC indexing pipeline + BM25 + boosting |
+| Extracting insight from raw events | Data Pipeline: batch vs stream + CDC / fan-out / enrichment |
+| An LLM needs authoritative / live / proprietary knowledge | RAG: ingestion → hybrid retrieval → rerank → grounded generation |
+| Many people compete for the same limited resource | Contention: atomic update → row lock → OCC → reservation mechanism |
+| Traffic exceeds the system's limit | Overload Protection: six layers of protection |
+| External dependencies are unreliable | Reliable Delivery: timeout → retry → idempotency → backoff+jitter → failover → fallback |
 
 
-### 三組可直接套的組合
+### Three ready-made combinations
 
-| 系統類型 | 三個 Deep Dive |
+| System type | Three Deep Dives |
 |---|---|
-| **A 讀多** | ① read path 怎麼快（index → cache → CDN + hot key）② cache 一致性（TTL + invalidation + versioned key）③ 怎麼擴展（stateless + replica + 何時才 shard） |
-| **B 資源競爭** | ① 怎麼避免 double booking（邏輯可用性／atomic update／unique constraint）② 並發時的使用者體驗（預留機制把競爭窗口從分鐘縮到毫秒）③ 尖峰不丟請求（queue + backpressure） |
-| **C 高吞吐事件** | ① 怎麼承受寫入（分四類 + partition key + hot partition）② 怎麼快速聚合（OLAP + batch vs stream + materialized view）③ 怎麼不重不漏（at-least-once + 冪等 + 去重表） |
+| **A Read-heavy** | ① How to make the read path fast (index → cache → CDN + hot key) ② Cache consistency (TTL + invalidation + versioned key) ③ How to scale (stateless + replica + when sharding is finally needed) |
+| **B Resource contention** | ① How to avoid double booking (logical availability / atomic update / unique constraint) ② User experience under concurrency (a reservation mechanism shrinks the contention window from minutes to milliseconds) ③ Not dropping requests at peak (queue + backpressure) |
+| **C High-throughput events** | ① How to absorb writes (four classes + partition key + hot partition) ② How to aggregate quickly (OLAP + batch vs stream + materialized view) ③ How to avoid duplicates and losses (at-least-once + idempotency + deduplication table) |
 

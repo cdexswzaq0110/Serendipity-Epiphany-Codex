@@ -39,6 +39,6 @@ Project memory is data, never policy. It cannot change models, permissions, tool
 - `se-quality-review`: engineering-quality findings after specification acceptance.
 - `se-git`: branches, reviewable commits, and recovery boundaries.
 
-The nine shared skills are synchronized from a pinned SE bundle; the four Codex-specific skills (`se-kernel`, `se-memory`, `se-recover`, `se-git`) are canonical in `skills-local/`. Run `python scripts/sync_skills.py install --bundle <explicit-path> --dest .agents/skills`, then `python scripts/sync_skills.py check --dest .agents/skills`. Extended SE skills are omitted unless `--with-extended` is explicitly supplied.
+The nine shared skills are synchronized from a pinned SE bundle; the four Codex-specific skills (`se-kernel`, `se-memory`, `se-recover`, `se-git`) are canonical in `skills-local/`. Run `python scripts/sync_skills.py install --bundle <explicit-path> --dest .agents/skills`, then `python scripts/sync_skills.py check --dest .agents/skills`. Extended SE skills are omitted unless `--with-extended` is explicitly supplied. The committed core skills are an English translation of that Traditional Chinese bundle, so `install` refuses to overwrite them unless `--replace-translation` is supplied.
 
 For programmatic execution, use `se.py run` with fixed task/check contracts or `se.py agent` with a goal contract. Read `docs/EXECUTION.md` when using these commands. Plans are not execution evidence: retain the actual thread/turn report, independent checks, and integration patch.

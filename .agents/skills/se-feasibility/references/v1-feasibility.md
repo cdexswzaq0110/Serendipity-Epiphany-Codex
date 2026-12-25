@@ -1,86 +1,86 @@
-> 2.1.0 起 `se-feasibility（v1）` 併入 `se-feasibility`；本檔是原 skill 的完整內文，原樣保留，只修正搬家後的相對連結。
+> As of 2.1.0, `se-feasibility (v1)` is merged into `se-feasibility`. This file is the full text of the original skill, translated into English for this edition; the relative links were corrected after the move.
 
-# Feasibility — 可行性評估
+# Feasibility — Feasibility Assessment
 
-**先查證，再判定。** 不修改需求、架構或程式。
+**Verify first, then judge.** Do not modify requirements, architecture, or code.
 
-「成功」的定義：**在已確認的環境、成本與時間內達成目標結果。** 三個限定詞缺一，評估就沒有意義。
+"Success" is defined as **achieving the target result within a confirmed environment, cost, and time.** If any one of these three qualifiers is missing, the assessment is meaningless.
 
-## 流程
+## Process
 
-1. **確認目標與成功定義。** 講不出「達成長什麼樣」→ 先回 `se-clarify`，不要硬評。
-2. **查證**：技術能力、既有實作、外部依賴、權限、資料、硬體、**目前價格**。
-3. **分項評估**：技術、架構相容、外部依賴、驗證方式、成本、時間、主要風險。
-4. **依證據選一個機率區間**，不給假精確的百分比。
-5. **產出報告**，然後問使用者：維持方案／縮小範圍／補驗證／停止。
+1. **Confirm the goal and the definition of success.** If nobody can say what "achieved" looks like, go back to `se-clarify` first. Do not force an assessment.
+2. **Verify**: technical capability, existing implementations, external dependencies, permissions, data, hardware, and **current prices**.
+3. **Assess item by item**: technology, architectural fit, external dependencies, verification method, cost, time, and main risks.
+4. **Choose a probability range based on evidence.** Do not give a falsely precise percentage.
+5. **Produce the report**, then ask the user whether to keep the plan / reduce the scope / verify more / stop.
 
-**不得**自動接著開始規劃或實作。
+**Do not** automatically continue into planning or implementation.
 
-價格或外部能力可能變動 → 查官方來源並**註明查證日期**。查不到就寫「不知道」，不要推估一個數字然後讓它變成事實。
+Prices and external capabilities can change, so check the official source and **note the date checked**. If it cannot be found, write "unknown". Do not estimate a number and then let it become a fact.
 
-## 分級
+## Grades
 
-區間下限包含、上限不包含；100% 含在最後一級。
+The lower bound of each range is inclusive and the upper bound is exclusive; 100% belongs to the last grade.
 
-| 成功機率 | 圖示 | 判定 | 建議 |
+| Probability of success | Icon | Verdict | Recommendation |
 |---|---|---|---|
-| 0%–12.5% | 🔴 | 幾乎不可能 | 停止，或改用可行替代方案 |
-| 12.5%–37.5% | 🟠 | 難度偏高 | 縮小範圍，或先驗證關鍵假設 |
-| 37.5%–62.5% | 🟡 | 難度中間 | 列出優先驗證項目 |
-| 62.5%–87.5% | 🟡🟢 | 成功機率偏高 | 列出主要剩餘風險 |
-| 87.5%–100% | 🟢 | 成功機率非常高 | 列出主要剩餘風險 |
-| 證據不足 | ⚪ | **無法評估** | 列出缺少的關鍵證據 |
+| 0%–12.5% | 🔴 | Almost impossible | Stop, or switch to a feasible alternative |
+| 12.5%–37.5% | 🟠 | Fairly difficult | Reduce the scope, or verify the key assumptions first |
+| 37.5%–62.5% | 🟡 | Medium difficulty | List the items to verify first |
+| 62.5%–87.5% | 🟡🟢 | Fairly likely to succeed | List the main remaining risks |
+| 87.5%–100% | 🟢 | Very likely to succeed | List the main remaining risks |
+| Insufficient evidence | ⚪ | **Cannot be assessed** | List the missing key evidence |
 
-**⚪ 不是逃避，是一個合法結論。** 核心依賴沒驗證過、或成功定義不清時，硬給一個數字比說「不知道」更糟——那個數字會被拿去做決定。
+**⚪ is not evasion; it is a legitimate conclusion.** When a core dependency has not been verified, or success is not clearly defined, forcing a number is worse than saying "unknown", because that number will be used to make decisions.
 
-## 判定規則
+## Judgment rules
 
-- 百分比是**工程估計區間**，不是統計保證。報告裡要寫這句。
-- 分別列出**支持證據、反對證據、假設、未知**。每一項帶證據等級。
-- **不取各項平均。** 單一關鍵阻擋可以壓低整體上限——依賴拿不到就是 🔴，不管其他六項多好。
-- 成本寫**金額區間**；沒有可靠價格時只寫低／中／高並說明原因。
-- 時間寫**區間與前提**，並且**分開標示實作時間與外部等待時間**（審核、採購、對方回覆）。這兩個混在一起會讓人以為加人可以加快。
-- 一定要給**最小降風險方法**：縮小範圍、做原型、先研究，或停止。
+- The percentage is an **engineering estimate range**, not a statistical guarantee. Say so in the report.
+- List **supporting evidence, opposing evidence, assumptions, and unknowns** separately. Give each item an evidence grade.
+- **Do not average the items.** A single critical blocker can cap the overall result. If a dependency cannot be obtained, the verdict is 🔴 no matter how good the other six items are.
+- Write cost as a **monetary range**. When there is no reliable price, write only low / medium / high and explain why.
+- Write time as a **range with premises**, and **label implementation time and external waiting time separately** (review, procurement, replies from others). Mixing the two makes people think that adding staff will speed things up.
+- Always give the **smallest way to reduce the risk**: narrow the scope, build a prototype, research first, or stop.
 
-## 報告格式
+## Report format
 
 ```markdown
-# 可行性評估：<名稱>
+# Feasibility assessment: <name>
 
-**結論：〈判定〉｜成功機率〈區間〉** 〈圖示〉
+**Conclusion: <verdict> | Probability of success <range>** <icon>
 
-> 此區間是依目前證據做出的工程估計，不是統計保證。
-> 查證日期：<YYYY-MM-DD>
+> This range is an engineering estimate based on current evidence, not a statistical guarantee.
+> Date checked: <YYYY-MM-DD>
 
-## 成功定義
-在 <環境> 下，於 <成本> 與 <時間> 內達成 <可觀察結果>。
+## Definition of success
+In <environment>, achieve <observable result> within <cost> and <time>.
 
-## 評估
+## Assessment
 
-| 面向 | 結論 | 依據 | 證據等級 |
+| Aspect | Conclusion | Basis | Evidence grade |
 |---|---|---|---|
-| 技術 | | | |
-| 架構相容 | | | |
-| 外部依賴 | | | |
-| 驗證方式 | | | |
-| 成本 | | | |
-| 時間（實作／外部等待分列） | | | |
+| Technology | | | |
+| Architectural fit | | | |
+| External dependencies | | | |
+| Verification method | | | |
+| Cost | | | |
+| Time (implementation / external waiting listed separately) | | | |
 
-## 關鍵風險
-單一關鍵阻擋排最前。
+## Key risks
+Put a single critical blocker first.
 
-## 假設與未知
-| 項目 | 是假設還是未知 | 錯了會怎樣 | 怎麼便宜地驗證 |
+## Assumptions and unknowns
+| Item | Assumption or unknown | What happens if it is wrong | How to verify it cheaply |
 |---|---|---|---|
 
-## 建議
-繼續／縮小範圍／先驗證／停止 —— 以及**最小的下一步**。
+## Recommendation
+Continue / reduce the scope / verify first / stop — plus the **smallest next step**.
 ```
 
-## 完成條件
+## Completion criteria
 
-- 報告頂部有判定、區間與查證日期。
-- 成本、時間、證據、假設、未知都已說明，且各帶證據等級。
-- 沒有把猜測寫成精確機率。
-- 時間有分開實作與外部等待。
-- 沒有自動修改需求、架構、規格或程式。
+- The top of the report shows the verdict, the range, and the date checked.
+- Cost, time, evidence, assumptions, and unknowns are all explained, each with an evidence grade.
+- No guess is written as a precise probability.
+- Implementation time and external waiting time are separated.
+- Requirements, architecture, specifications, and code were not modified automatically.

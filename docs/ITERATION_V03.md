@@ -1,62 +1,62 @@
-# v0.3：開發閉環與事故恢復補強
+# v0.3: strengthening the development loop and incident recovery
 
-日期：2026-09-22。起點：Codex 版 `641ead8`。原版 GitHub main 仍為 `015be491e07cde866ce0ca62251d49e7eff26d8d`（MIT），本輪沒有重寫原專案。
+Date: 2026-09-22. Starting point: Codex edition `641ead8`. The original's GitHub main is still `015be491e07cde866ce0ca62251d49e7eff26d8d` (MIT); this round did not rewrite the original project.
 
-## 需求與完成邊界
+## Requirements and completion boundary
 
-保留 Astra kernel 與 Sol/Terra/Luna 任務分級、真正 Codex 派工、獨立驗收與有限修復。這輪解決已找到的故障：停止／epoch 檢查的空隙、舊 run 的副作用狀態更新、未確認副作用的提前解封，以及缺少可執行的一致備份入口。既有工程技能按需載入，沒有新增常駐提示大綱、向量庫或重型框架。
+Keep the Astra kernel with Sol/Terra/Luna task tiers, real Codex dispatch, independent acceptance, and bounded repair. This round fixes faults that were found: gaps in the stop/epoch checks, side-effect status updates from old runs, early release with unconfirmed side effects, and the lack of a runnable entry point for a consistent backup. Existing engineering skills are loaded on demand; no always-on prompt outline, vector store, or heavy framework was added.
 
-流程：使用者目標 → Astra 分解 → 按難度選 worker → 獨立副本執行 → 固定檢查 → 有限修復／升級 → epoch 再驗證 → 整合。事故旁路：quarantine → epoch 失效 + 指定任務 STOP → SQLite backup + 證據副本 → 核對／補償外部效果 → 審閱恢復 → 驗收／解封 → 新上下文。
+Flow: user goal → Astra decomposes → choose a worker by difficulty → run in an independent copy → fixed checks → bounded repair/escalation → verify the epoch again → integrate. Incident path: quarantine → epoch invalidated + STOP for the named tasks → SQLite backup + evidence copies → check/compensate external effects → reviewed recovery → acceptance/release → new context.
 
-## 分級與授權是兩個決策
+## Tiering and authorization are two decisions
 
-| 工作 | 模型路由 | 執行邊界 |
+| Work | Model routing | Execution boundary |
 |---|---|---|
-| 簡單且驗收明確的工作 | Luna | 授權路徑、固定驗收與用量上限 |
-| 一般開發／測試 | Terra | 獨立副本，保護驗收與設定 |
-| 複雜或高風險實作／除錯 | Sol | 同樣受界線限制，不能自行提升權限 |
-| 架構、核心調度、重大衝突 | Astra | 最終驗收；不以較便宜模型偷偷取代 |
+| Simple work with clear acceptance | Luna | Authorized paths, fixed acceptance, and usage limits |
+| Ordinary development / tests | Terra | Independent copy; acceptance and settings are protected |
+| Complex or high-risk implementation / debugging | Sol | Same boundaries; cannot raise its own permissions |
+| Architecture, core dispatch, major conflicts | Astra | Final acceptance; never silently replaced by a cheaper model |
 
-模型能力高不代表可以發布、刪除資料或改權限。參考圖片中的金融操作只是風險分層示例，沒有把金融功能加入開發工具。
+A capable model is not thereby allowed to publish, delete data, or change permissions. The financial operations in the reference image are only an example of risk tiers; no financial features were added to the development tool.
 
-| 動作風險 | 本工具的處理 |
+| Action risk | How this tool handles it |
 |---|---|
-| 低：讀取、分析 | Kernel read-only；資料與契約分開 |
-| 中：可逆程式碼修改 | Worker 副本 + diff 範圍檢查；`--apply` 才套回未變動目標 |
-| 高：發布、刪除重要資料 | 本版沒有自動發布／刪除適配器；停在可審閱產物，由已授權操作者執行 |
-| 關鍵：敏感權限、跨系統不可逆操作 | 本版不授予 worker 此能力；另接工具時需目的地／參數白名單與可核對的授權，不可由記憶或模型自批 |
+| Low: read, analyze | Kernel is read-only; data and contracts are separate |
+| Medium: reversible code changes | Worker copy + diff scope check; applied to an unchanged target only with `--apply` |
+| High: publish, delete important data | This version has no automatic publish/delete adapter; it stops at a reviewable artifact, to be executed by an authorized operator |
+| Critical: sensitive permissions, irreversible cross-system operations | This version does not grant workers this capability; connecting such tools later needs a destination/parameter allowlist and checkable authorization, never self-approved by memory or a model |
 
-這張表描述現有產品界線，不是能攔截所有任意 shell 行為的通用風險分類器。驗收 argv 是操作者信任的本機程式，具有啟動者權限；不接收外部文件所提供的任意命令。
+This table describes the current product boundary; it is not a general risk classifier that can intercept every arbitrary shell action. Acceptance argv are local programs trusted by the operator and have the permissions of whoever starts them; arbitrary commands supplied by external documents are not accepted.
 
-## 五層防護對照
+## The five protection layers compared
 
-| 圖片層級 | 已實作 | 保證界線 |
+| Layer in the image | Implemented | Limit of the guarantee |
 |---|---|---|
-| 模型行為 | 角色、目標、完成條件、有限修復 | prompt 不構成安全隔離 |
-| 上下文邊界 | 未驗證記憶不可召回、來源／修訂／receipt、epoch；事故後新 task | 無法清洗既有模型上下文；未接 gateway 的接觸未知 |
-| 工具權限 | 固定 checks／write scope；worker MCP 與 operator 操作分離；阻擋舊 run 紀錄效果 | 同 OS 使用者能直接改 DB／broker 時只能稱 governance |
-| 運行時阻斷 | Codex sandbox、STOP、epoch、時間／turn／觀測 token 上限；跨 kernel-worker 固定 epoch | token 為觀測停止門檻，可能超出；STOP 需確認原生任務終止 |
-| 監控治理 | 模型／thread／turn 報告、journal、effects、未決效果阻止解封、consistent backup | hash chain 不抵抗同時篡改整條日誌；operator evidence 仍是人工查核聲明 |
+| Model behavior | Roles, goals, completion criteria, bounded repair | A prompt is not security isolation |
+| Context boundary | Unverified memory cannot be recalled; source / revision / receipt; epoch; a new task after an incident | Existing model context cannot be cleaned; exposure that does not go through the gateway is unknown |
+| Tool permissions | Fixed checks / write scope; worker MCP separated from operator operations; old runs are blocked from recording effects | Only "governance" when the same OS user can directly change the DB / broker |
+| Runtime blocking | Codex sandbox, STOP, epoch, time / turn / observed token limits; a fixed epoch across kernel and workers | Tokens are an observed stop threshold and may be exceeded; STOP requires confirming that the native task ended |
+| Monitoring and governance | Model / thread / turn reports, journal, effects, release blocked by unsettled effects, consistent backup | The hash chain does not resist tampering with the entire log at once; operator evidence is still a statement of a manual check |
 
-官方 [Codex App Server](https://learn.chatgpt.com/docs/app-server) 是沿用的原生執行協議；[模型目錄](https://developers.openai.com/api/docs/models) 提供模型描述。實際可用性以本機能力查詢為準。本輪查詢 Sol/Terra/Luna 可用，Astra 未列；hooks 為 untrusted。沒有將設定存在當成全模型驗收成功，也沒有替目前桌面任務切換全域權限。
+The official [Codex App Server](https://learn.chatgpt.com/docs/app-server) is the native execution protocol still in use; the [model catalog](https://developers.openai.com/api/docs/models) provides the model descriptions. Actual availability is determined by the local capability query. In this round's query Sol/Terra/Luna were available and Astra was not listed; the hooks were untrusted. The existence of settings was not treated as successful acceptance of all models, and global permissions were not switched for the current desktop task.
 
-## 參考取捨
+## What was taken from the references
 
-- 原版 [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany)：沿用已移植的需求探索、系統設計、debug、雙軸 review、Git 與記憶准入；來源本轮未變動。
-- `D:/Agent System Design/src/agentkernel/{router,dispatch,reliability,context}.py`：借鑑資源互斥在派發時重查、有限升級、完整記錄失敗成本、明示 context 遺失。它的 mock 模型、記憶體冪等表與 demo 自動核准不直接移植。
-- `D:/Agent開發/i-have-adhd/evals`：採同任務／同模型／同 effort 的比較思路；不以目前測試通過宣稱比原版完成率更高。
-- `D:/Agent開發/milktea-agents-skills-for-claude`：參考每張 ticket 固定環境／快照／寫入範圍的抽象流程；未確認其根目錄授權，不複製文字或程式。
+- The original [Serendipity-Epiphany](https://github.com/cdexswzaq0110/Serendipity-Epiphany): continues to use the ported requirement discovery, system design, debug, two-axis review, Git, and memory admission; the source did not change in this round.
+- Agent System Design (`src/agentkernel/{router,dispatch,reliability,context}.py`): borrowed rechecking resource exclusion at dispatch, bounded escalation, recording the full cost of failures, and stating context loss explicitly. Its mock model, in-memory idempotency table, and automatic approval in the demo were not ported.
+- i-have-adhd (`evals`): adopted the idea of comparing with the same task / same model / same effort; passing tests today are not used to claim a higher completion rate than the original.
+- milktea-agents-skills-for-claude: referred to the abstract process of a fixed environment / snapshot / write scope per ticket; the license at its root was not confirmed, so no text or code was copied.
 
-上述外部資料只作設計證據。本輪新增實作用 Python 標準庫自行撰寫，不匯入參考專案的執行設定、隱藏指令或額外依賴。
+The external material above serves only as design evidence. The implementation added in this round was written from scratch with the Python standard library and does not import execution settings, hidden instructions, or extra dependencies from the reference projects.
 
-## 驗證與限制
+## Verification and limitations
 
-以 `python se.py test` 跑離線回歸，包含真正 Git 副本／argv 驗收、記憶資料庫狀態轉移、CLI 事故保全與 SQLite integrity_check；模型輸出由測試替身控制。`python se.py demo` 提供無模型費用的記憶污染演練。`python se.py doctor --live` 只查宿主能力；缺 Astra／hook 信任時應回報未就緒。
+Run the offline regression tests with `python se.py test`, including acceptance with real Git copies / argv, memory database state transitions, CLI incident preservation, and SQLite integrity_check; model output is controlled by test stand-ins. `python se.py demo` provides a memory contamination drill with no model cost. `python se.py doctor --live` only queries host capabilities; it should report not ready when Astra or hook trust is missing.
 
-本輪本機實際結果：`python se.py test` 共 90 項、88 通過、2 項因 Windows symlink 權限跳過，耗時 44.283 秒。`demo` 五項檢查通過；`recover --help`、文件本地連結、diff whitespace 檢查通過。完整測試包括安裝到另一個 Git 專案再執行 runtime。原始本地測試輸出保留於忽略上傳的 `.se-eval/regression-v03.txt`。
+Actual local results of this round: `python se.py test` ran 90 tests, 88 passed and 2 skipped because of Windows symlink permissions, in 44.283 seconds. The five `demo` checks passed; `recover --help`, local document links, and the diff whitespace check passed. The full tests include installing into another Git project and then running the runtime. The raw local test output is kept in `.se-eval/regression-v03.txt`, which is ignored for upload.
 
-新增回歸涵蓋：驗收期間 epoch 改變、kernel 派工間隙 epoch 改變、缺 DB／scope 不建立空白記憶、未知 schema 拒絕、舊 worker 不可更新 effect、未完成補償不可解封、真實 Git 執行期間 recover 阻止套用、WAL 備份完整性、備份失敗／日誌異常／並行解封皆不可誤報成功。Windows 驗證也確認 SQLite 連線須顯式關閉；其 connection context manager 只處理交易，不能當成釋放檔案控制代碼。
+New regression coverage: the epoch changes during acceptance, the epoch changes between kernel dispatches, a missing DB/scope does not create empty memory, an unknown schema is refused, an old worker cannot update an effect, an unfinished compensation cannot be released, recover blocks apply during a real Git run, WAL backup integrity, and backup failure / log anomalies / concurrent release must never be misreported as success. Windows verification also confirmed that SQLite connections must be closed explicitly; its connection context manager handles only transactions and cannot be relied on to release file handles.
 
-本輪未重跑付費模型評測；既有 [v0.2 試跑](PILOT_RESULTS.md) 不代表 v0.3 的效率。已改善的是可重現的正確性與事故處理能力，尚未證明真實任務完成率或速度勝過原版。後續比較需固定任務、基線 SHA、模型及 effort，分別量完成率、缺陷、人工介入、時間與用量。
+Paid model evaluation was not rerun in this round; the existing [v0.2 pilot](PILOT_RESULTS.md) does not represent the efficiency of v0.3. What improved is reproducible correctness and incident handling; it has not been shown that the real task completion rate or speed beats the original. Later comparisons need a fixed task, baseline SHA, model, and effort, and must separately measure completion rate, defects, human intervention, time, and usage.
 
-沒有自動清理聊天記憶、備份覆蓋 live DB、Git reset、外部效果重播、正式部署。工程修改留在獨立分支；回復程式版本不等於回復記憶庫，安全事件及撤銷紀錄應另外保留。
+There is no automatic cleanup of chat memory, no overwriting of the live DB with a backup, no Git reset, no replay of external effects, and no formal deployment. Engineering changes stay on a separate branch; reverting the program version is not the same as restoring the memory store, and safety events and revocation records should be kept separately.

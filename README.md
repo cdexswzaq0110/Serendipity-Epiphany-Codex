@@ -2,40 +2,42 @@
 
 # Serendipity — Epiphany · Codex
 
-**多模型協作開發 · 可驗證的執行閉環 · 可追溯的記憶恢復**
+**English** · [繁體中文](README.zh-TW.md)
 
-Python 3.11+ · 標準庫實作 · MIT License
+**Multi-model collaborative development · Verifiable execution loop · Traceable memory recovery**
 
-[快速開始](#立即驗證) · [模型分工](#開發任務如何分工) · [執行流程](#真正執行與目標-agent) · [記憶恢復](#記憶能做什麼) · [文件導覽](#文件導覽)
+Python 3.11+ · Standard library only · MIT License
+
+[Quick start](#verify-it-now) · [Model roles](#how-development-tasks-are-divided) · [Execution flow](#real-execution-and-the-goal-agent) · [Memory recovery](#what-memory-can-do) · [Documentation](#documentation)
 
 </div>
 
-Codex 開發工具：可獨立使用的執行 harness，以及以模型決策驅動的目標 Agent。Python 3.11+，只用標準庫。有 Agora 時由 Agora 執行並注入同步的 SE skills；`se.py` 是沒有 Agora 時的獨立模式。
+A Codex development tool: an execution harness that can be used on its own, plus a goal agent driven by model decisions. Python 3.11+, standard library only. When Agora is available, Agora handles execution and injects the synchronized SE skills; `se.py` is the standalone mode for when there is no Agora.
 
-這是從原 Serendipity — Epiphany 的工作流與記憶治理設計改編的獨立 Codex 版本，保留 MIT 授權。來源專案沒有被覆寫。參考取捨見 [現況分析](docs/INSPECTION.md) 與 [實作規格](docs/IMPLEMENTATION_PLAN.md)。
+This is an independent Codex edition adapted from the workflow and memory-governance design of the original Serendipity — Epiphany, and it keeps the MIT license. The source project was not overwritten. For what was adopted and what was left out, see the [inspection of the original](docs/INSPECTION.md) and the [implementation specification](docs/IMPLEMENTATION_PLAN.md).
 
-## 架構總覽
+## Architecture overview
 
-核心負責理解目標與整合成果；worker 依難度分工。只有依賴已完成、寫入範圍不衝突的工作會並行，最多同時 3 個 worker。
+The kernel is responsible for understanding the goal and integrating the results; workers divide the work by difficulty. Only work whose dependencies are complete and whose write scopes do not conflict runs in parallel, with at most 3 workers at a time.
 
 ```mermaid
 flowchart TB
-    Goal["使用者目標<br/>完成條件 · 寫入範圍 · 資源限制"]
-    Kernel["Astra Kernel<br/>規劃 · 拆解 · 調度 · 最終驗收"]
-    Skills["按需載入的工程技能<br/>探索 · 設計 · 除錯 · 審查 · Git"]
-    Queue["依賴與寫入範圍檢查<br/>依難度選模型"]
+    Goal["User goal<br/>completion criteria · write scope · resource limits"]
+    Kernel["Astra Kernel<br/>plan · decompose · dispatch · final acceptance"]
+    Skills["Engineering skills loaded on demand<br/>explore · design · debug · review · Git"]
+    Queue["Dependency and write-scope check<br/>choose model by difficulty"]
 
-    subgraph Workers["獨立工作 · 最多 3 個並行"]
+    subgraph Workers["Independent work · up to 3 in parallel"]
         direction LR
-        Luna["Luna<br/>簡單且驗收明確"]
-        Terra["Terra<br/>一般開發與測試"]
-        Sol["Sol<br/>複雜或高風險實作"]
+        Luna["Luna<br/>simple with clear acceptance"]
+        Terra["Terra<br/>ordinary development and tests"]
+        Sol["Sol<br/>complex or high-risk implementation"]
     end
 
-    Runtime["Codex 執行層<br/>app-server 工作 task · 獨立 Git 副本"]
-    Verify["固定驗收命令<br/>有限修復與模型升級"]
-    Integrate["依序整合 patch<br/>整合檢查 · 記憶 epoch 檢查"]
-    Output["可交付成果<br/>patch · 執行報告 · 用量 · 驗證紀錄"]
+    Runtime["Codex execution layer<br/>app-server work task · separate Git copies"]
+    Verify["Fixed acceptance commands<br/>bounded repair and model escalation"]
+    Integrate["Integrate patches in order<br/>integration checks · memory epoch check"]
+    Output["Deliverables<br/>patch · run report · usage · verification record"]
 
     Goal --> Kernel
     Skills -.-> Kernel
@@ -52,21 +54,21 @@ flowchart TB
     class Verify,Integrate,Output checked
 ```
 
-| 使用方式 | 誰決定下一步 | 如何判定完成 |
+| How it is used | Who decides the next step | How completion is judged |
 |---|---|---|
-| `se.py run` — 執行 harness | 預先定義的任務與依賴 | 固定任務檢查與整合檢查 |
-| `se.py agent` — 目標 Agent | Kernel 根據目標與觀察結果決定派工 | 仍須通過使用者指定的固定驗收 |
+| `se.py run` — execution harness | Predefined tasks and dependencies | Fixed task checks and integration checks |
+| `se.py agent` — goal agent | The kernel decides what to dispatch from the goal and observed results | Must still pass the fixed acceptance specified by the user |
 
-啟動前可用 `doctor --live` 查詢 app-server `model/list`。路由保留 requested model，並記錄 resolved model、來源與降級原因；`models_cache.json` 只作診斷提示。
+Before starting, `doctor --live` can query the app-server `model/list`. Routing keeps the requested model and records the resolved model, its source, and the reason for any fallback; `models_cache.json` is only a diagnostic hint.
 
 ---
 
-## 立即驗證
+## Verify it now
 
-在此專案根目錄開啟終端機：
+Open a terminal in this project's root:
 
 ```powershell
-# Windows PowerShell / PowerShell 7；需要 Python 3.11+、Git、Codex CLI
+# Windows PowerShell / PowerShell 7; requires Python 3.11+, Git, and Codex CLI
 python se.py doctor
 python se.py plan --json examples/tasks.json
 python se.py demo
@@ -75,48 +77,48 @@ python se.py doctor --live
 python se.py safety-probe
 ```
 
-`plan` 回傳模型與不衝突的執行批次；`demo` 在暫存資料庫實際演練污染與恢復；`test` 執行回歸測試。以上指令均不呼叫推論模型、不使用付費 API。`doctor --live` 只讀本機 app-server 的能力清單；`safety-probe` 只操作拋棄式測試檔。
+`plan` returns the models and non-conflicting execution waves. `demo` actually rehearses contamination and recovery in a temporary database. `test` runs the regression tests. None of these commands calls an inference model or uses a paid API. `doctor --live` only reads the capability list of the local app-server; `safety-probe` only touches disposable test files.
 
-2026-09-07 的歷史結果顯示模型清單沒有當時要求的 Astra。v0.4 起，`doctor --live` 會用即時清單產生 resolved profile 並說明降級；其他未就緒項目（例如 hooks 未受信任）仍會使整體診斷失敗。完整驗證及界線見 [EVALUATION.md](docs/EVALUATION.md)。
+Historical results from 2026-09-07 show that the model list did not include the Astra model requested at the time. Since v0.4, `doctor --live` produces a resolved profile from the live list and explains any fallback; other items that are not ready (such as untrusted hooks) still make the overall diagnosis fail. For the full verification and its limits, see [EVALUATION.md](docs/EVALUATION.md).
 
-## 開發任務如何分工
+## How development tasks are divided
 
-| 工作 | 角色 | 模型 | 推理等級 |
+| Work | Role | Model | Reasoning effort |
 |---|---|---|---|
-| 核心調度、系統規劃、架構與最終整合 | kernel | 專案預設；live 時可解析降級 | 依 resolved profile |
-| 複雜、高風險、高不確定性的工作 | sol | `gpt-5.6-sol` | high |
-| 一般開發與測試 | terra | `gpt-5.6-terra` | medium |
-| 簡單、低風險且驗收明確的工作 | luna | `gpt-5.6-luna` | low |
+| Core dispatch, system planning, architecture, and final integration | kernel | Project default; may resolve to a fallback when live | Follows the resolved profile |
+| Complex, high-risk, or highly uncertain work | sol | `gpt-5.6-sol` | high |
+| Ordinary development and tests | terra | `gpt-5.6-terra` | medium |
+| Simple, low-risk work with clear acceptance | luna | `gpt-5.6-luna` | low |
 
-在 Codex 開啟此資料夾，使用 `$se-kernel` 並描述目標。核心先確認完成條件，再使用 Codex 原生子 Agent 派發獨立工作。每份工作包含目標、輸入、寫入範圍、依賴、驗證、停止條件；最多同時 3 個 worker。這些是目前任務的子 Agent，無需為每個小步驟建立使用者側欄任務。
+Open this folder in Codex, use `$se-kernel`, and describe the goal. The kernel first confirms the completion criteria, then dispatches independent work through Codex's native subagents. Each piece of work includes a goal, inputs, write scope, dependencies, verification, and a stop condition, with at most 3 workers at a time. These are subagents of the current task, so there is no need to create a sidebar task for every small step.
 
-原生配置在 `.codex/config.toml` 與 `.codex/agents/*.toml`。路由器從這些檔案讀模型，不重複維護另一份模型清單。`plan` 只規劃；v0.2 的 `run` 真正啟動 Codex app-server 工作 task，`agent` 則由模型觀察目標、自行決定派工並接收驗證結果。兩者都留下 thread/turn ID、宿主模型資料、用量和整合 patch，詳見 [執行操作](docs/EXECUTION.md)。
+The native configuration is in `.codex/config.toml` and `.codex/agents/*.toml`. The router reads models from these files instead of maintaining a second model list. `plan` only plans. Since v0.2, `run` really starts Codex app-server work tasks, while `agent` lets a model observe the goal, decide what to dispatch, and receive the verification results. Both keep thread/turn IDs, host model data, usage, and the integration patch; see [Execution](docs/EXECUTION.md).
 
-若要求的模型不存在，live 執行以 app-server 清單選擇其預設／可用模型，並留下 requested、resolved、來源與原因；不猜 alias。使用量耗盡、需求不足、寫入範圍重疊或依賴循環仍會明確停止。
+If a requested model does not exist, live execution uses the app-server list to choose its default or an available model and records requested, resolved, source, and reason; it does not guess aliases. Exhausted usage, insufficient requirements, overlapping write scopes, or dependency cycles still stop explicitly.
 
-## 真正執行與目標 Agent
+## Real execution and the goal agent
 
 ```mermaid
 flowchart TD
-    Plan["計畫與任務契約<br/>固定驗收 · 依賴 · 寫入範圍"]
-    Dispatch["真正派工<br/>在獨立 Git 副本執行"]
-    Trace["記錄執行證據<br/>thread / turn · 宿主模型 · 用量"]
-    Check{"任務檢查通過？"}
-    Retry{"尚有嘗試額度？"}
-    Repair["根據失敗證據修復<br/>第三次嘗試可升級一級"]
-    Merge["依序整合已驗證的 patch"]
-    Final{"整合檢查與<br/>記憶 epoch 有效？"}
-    Patch["輸出 result.patch 與報告"]
-    Apply["明確使用 --apply<br/>且目標 HEAD 與工作目錄未變動才套用"]
-    Stop["停止並保留證據<br/>回報失敗或阻擋原因"]
+    Plan["Plan and task contract<br/>fixed acceptance · dependencies · write scope"]
+    Dispatch["Real dispatch<br/>runs in a separate Git copy"]
+    Trace["Record execution evidence<br/>thread / turn · host model · usage"]
+    Check{"Task checks pass?"}
+    Retry{"Attempts left?"}
+    Repair["Repair from failure evidence<br/>third attempt may escalate one level"]
+    Merge["Integrate verified patches in order"]
+    Final{"Integration checks and<br/>memory epoch valid?"}
+    Patch["Output result.patch and report"]
+    Apply["Applied only with explicit --apply<br/>and an unchanged target HEAD and working tree"]
+    Stop["Stop and keep the evidence<br/>report the failure or blocking reason"]
 
     Plan --> Dispatch --> Trace --> Check
-    Check -->|是| Merge --> Final
-    Check -->|否| Retry
-    Retry -->|是| Repair --> Dispatch
-    Retry -->|否| Stop
-    Final -->|是| Patch
-    Final -->|否| Stop
+    Check -->|Yes| Merge --> Final
+    Check -->|No| Retry
+    Retry -->|Yes| Repair --> Dispatch
+    Retry -->|No| Stop
+    Final -->|Yes| Patch
+    Final -->|No| Stop
     Patch -.-> Apply
 
     classDef step fill:#1f6feb,stroke:#1158c7,color:#fff
@@ -128,51 +130,51 @@ flowchart TD
 ```
 
 ```powershell
-# Windows PowerShell；目標須為乾淨且已提交的 Git 專案，以下命令會使用模型用量
+# Windows PowerShell; the target must be a clean, committed Git project. These commands use model quota
 python se.py run --project C:/work/my-project --json C:/work/task.json
 python se.py agent --project C:/work/my-project --json C:/work/goal.json
 ```
 
-每個 worker 使用獨立 Git 副本；有依賴的工作等候上游完成。預設先單次執行，再由外層固定 argv 驗收；只有驗收失敗才進入有限修復，最多三次且第三次可升級一級。成功不再多呼叫模型作「完成」判斷。這個預設來自 [PILOT_RESULTS](docs/PILOT_RESULTS.md)：小樣本中 closed-loop 比 single-pass 更慢、更貴且通過率更差。預設只產生已驗證 patch，加 `--apply` 才套回未變動的目標。
+Each worker uses a separate Git copy; work with dependencies waits for its upstream to finish. The default is a single pass followed by acceptance through fixed argv commands in the outer layer. Only a failed acceptance enters bounded repair, with at most three attempts, and the third may escalate one level. After success, no extra model call is made to judge "done". This default comes from [PILOT_RESULTS](docs/PILOT_RESULTS.md): in a small sample, closed-loop was slower and more expensive than single-pass and had a worse pass rate. By default only a verified patch is produced; add `--apply` to apply it to an unchanged target.
 
-目標 Agent 每輪在報告保存可查詢的基線、記憶 epoch、已驗證任務、patch hash 與剩餘預算；相同派工累計失敗兩次後阻擋第三次重派。詳見 [執行操作](docs/EXECUTION.md)。
+In each round, the goal agent saves a queryable baseline, memory epoch, verified tasks, patch hashes, and remaining budget in its report. After the same dispatch has failed twice in total, a third dispatch of it is blocked. See [Execution](docs/EXECUTION.md).
 
-固定驗收命令在本機執行，必須由操作者信任。STOP、權限拒絕、失效的記憶 epoch 等阻擋不會被一般修復重試繞過；用量依宿主回報追蹤，並非硬性帳單上限。
+Fixed acceptance commands run on the local machine and must be trusted by the operator. Blocks such as STOP, a denied permission, or an invalidated memory epoch are not bypassed by ordinary repair retries. Usage is tracked from what the host reports and is not a hard billing cap.
 
-十三個技能保持按需載入：SE bundle 的九個核心 skill，加上 Codex 專屬的 kernel、memory、recover、Git。規格與品質審查分開，Kernel 只拿短索引，需要時才讀細節。
+The thirteen skills are loaded on demand: nine core skills from the SE bundle, plus the Codex-specific kernel, memory, recover, and Git skills. Specification review and quality review are separate. The kernel receives only a short index and reads details when needed.
 
-相同真實任務的對照入口是 `python se.py benchmark --json examples/benchmark.json`。它使用固定 commit、固定驗收、相同模型／effort 比較流程，再固定流程／effort 比較模型；詳見 [評測設計](docs/BENCHMARK.md)。測試通過和評測結果必須分開解讀。
+The entry point for comparisons on the same real tasks is `python se.py benchmark --json examples/benchmark.json`. It uses fixed commits and fixed acceptance, compares workflows at the same model and effort, then compares models at a fixed workflow and effort; see [Benchmark design](docs/BENCHMARK.md). Passing tests and evaluation results must be interpreted separately.
 
-已完成一次真實目標 Agent 執行，以及兩項專案任務的模型／流程試跑。結果與發現的缺陷見 [v0.2 實測報告](docs/PILOT_RESULTS.md)；現有小樣本沒有證明整體效率勝過原版。
+One real goal-agent run and model/workflow pilots on two project tasks have been completed. For the results and the defects found, see the [v0.2 pilot report](docs/PILOT_RESULTS.md). The existing small sample does not show that overall efficiency beats the original.
 
-2026-09-22 的 v0.3 補強：新增 `recover` 事故處理入口、未確認外部效果的解封限制、隔離期間的可追蹤補償，以及跨 kernel/worker 的 epoch 檢查。設計、圖片五層防護的落實方式與驗證界線見 [v0.3 迭代紀錄](docs/ITERATION_V03.md)。本機最新能力查詢仍未列 Astra；保留指定核心模型並回報阻擋，不自動降級。
+v0.3 additions of 2026-09-22: the `recover` incident entry point, restrictions on releasing a scope with unconfirmed external effects, traceable compensation during quarantine, and epoch checks across kernel and workers. For the design, how the five layers of protection in the reference image were put into practice, and the limits of verification, see the [v0.3 iteration record](docs/ITERATION_V03.md). The latest local capability query still does not list Astra; the specified core model is kept and the block is reported, with no automatic downgrade.
 
-## 記憶能做什麼
+## What memory can do
 
 ```mermaid
 flowchart TB
-    subgraph Admission["日常使用：記憶是資料，不能成為政策"]
+    subgraph Admission["Daily use: memory is data and cannot become policy"]
         direction TB
-        Source["來源與修訂證據"] --> Candidate["候選記憶"]
-        Candidate --> Review["操作者核對與核准"]
-        Review --> Active["有效且已核准的版本"]
-        Active --> Receipt["召回與 receipt 同交易提交"]
-        Receipt --> Used["記錄使用關聯<br/>run → artifact / effect"]
+        Source["Source and revision evidence"] --> Candidate["Candidate memory"]
+        Candidate --> Review["Operator checks and approves"]
+        Review --> Active["Valid, approved revision"]
+        Active --> Receipt["Recall and receipt committed in one transaction"]
+        Receipt --> Used["Record usage links<br/>run → artifact / effect"]
     end
 
-    subgraph Recovery["污染處理：隔離、追溯、人工核對、重新開始"]
-        Incident["發現污染修訂"] --> Freeze["隔離記憶 · 凍結 scope<br/>更新 epoch，使舊執行失效"]
-        Freeze --> Trace["追溯已記錄的下游產物與外部效果"]
-        Trace --> Reconcile["操作者核對與補償<br/>必要時審閱快照恢復；保留永久撤銷"]
-        Reconcile --> Gate{"操作者已核對產物與外部狀態<br/>且無未結案的因果關聯效果？"}
-        Gate -->|否| Frozen["維持隔離並補齊證據"]
+    subgraph Recovery["Contamination handling: quarantine, trace, manual check, fresh start"]
+        Incident["Contaminated revision found"] --> Freeze["Quarantine memory · freeze scope<br/>bump epoch to invalidate old runs"]
+        Freeze --> Trace["Trace recorded downstream artifacts and external effects"]
+        Trace --> Reconcile["Operator checks and compensates<br/>reviews a snapshot restore if needed; keeps permanent revocations"]
+        Reconcile --> Gate{"Operator has checked artifacts and external state<br/>and no causally linked effect is unsettled?"}
+        Gate -->|No| Frozen["Stay quarantined and gather evidence"]
         Frozen --> Reconcile
-        Gate -->|是| Release["操作者解除隔離"]
-        Release --> Fresh["建立全新 Codex 任務<br/>僅使用重新驗證的資料"]
+        Gate -->|Yes| Release["Operator releases the quarantine"]
+        Release --> Fresh["Create a brand-new Codex task<br/>using only re-verified data"]
     end
 
     Used -.-> Trace
-    Freeze --> Handoff["recover 事故交接<br/>向指定執行送出 STOP 請求<br/>嘗試一致備份並記錄成功或失敗"]
+    Freeze --> Handoff["recover incident handoff<br/>send a STOP request to the named runs<br/>try a consistent backup and record success or failure"]
 
     classDef data fill:#1f6feb,stroke:#1158c7,color:#fff
     classDef caution fill:#bf8700,stroke:#9e6a03,color:#fff
@@ -182,36 +184,36 @@ flowchart TB
     class Active,Release,Fresh checked
 ```
 
-記憶是有來源的資料，不能修改系統指令、模型、權限或驗收條件。外部文件即使獲准成為事實，也保留 external 來源。STOP 是停止請求，必須另行確認執行已停止；備份與隔離也不會清除既有模型上下文。
+Memory is data with a source. It cannot change system instructions, models, permissions, or acceptance criteria. An external document keeps its external source even after it is approved as fact. STOP is a request to stop; whether execution actually stopped must be confirmed separately. Backup and quarantine do not clear an existing model context either.
 
-- Worker MCP 只能提出候選、召回已核准版本、記錄使用與產物、要求隔離。
-- 操作者 CLI 才能核准、永久撤銷、撤銷准入政策、恢復與解除隔離。
-- 召回先提交 receipt 才回傳內容；儲存失敗不回傳記憶。
-- 污染會沿已記錄的依賴鏈標記下游，並讓舊 epoch 的執行失效。
-- 快照只在原資料庫與安全日誌仍存在時使用；永久撤銷不會被舊快照覆蓋。
-- 外部操作有 planned / applied / uncertain 等紀錄，補償必須有對應結果與操作者證據。工具不假裝能收回已寄出的信或自動恢復所有外部系統。
+- The worker MCP can only propose candidates, recall approved revisions, record usage and artifacts, and request quarantine.
+- Only the operator CLI can approve, permanently revoke, revoke an admission policy, restore, and release a quarantine.
+- Recall commits the receipt before returning content; if storage fails, no memory is returned.
+- Contamination marks downstream items along the recorded dependency chain and invalidates runs from old epochs.
+- A snapshot can be used only while the original database and safety journal still exist; an old snapshot cannot override a permanent revocation.
+- External operations are recorded as planned / applied / uncertain and so on. Compensation requires a matching result and operator evidence. The tool does not pretend that it can recall a message already sent or automatically restore every external system.
 
-完整操作、每個 API 欄位與事故流程見 [記憶操作手冊](docs/MEMORY_RUNBOOK.md)。
+For complete operation, every API field, and the incident process, see the [memory runbook](docs/MEMORY_RUNBOOK.md).
 
-已知污染修訂時，可用 `python se.py recover --db DATABASE --scope SCOPE --json REQUEST.json --run RUN_DIRECTORY`，一次隔離記憶、向指定且綁定相同記憶庫的執行寫入 STOP、嘗試產生一致 SQLite 備份，並保留事故交接檔。備份失敗會在報告中標示為不可用，不會自動解除隔離。此指令不呼叫模型、不覆蓋工作成果、不宣稱清除了既有模型上下文；完整可執行範例見操作手冊。
+When a contaminated revision is known, `python se.py recover --db DATABASE --scope SCOPE --json REQUEST.json --run RUN_DIRECTORY` quarantines the memory, writes STOP to the named runs bound to the same memory store, attempts a consistent SQLite backup, and keeps an incident handoff file, all in one step. A failed backup is marked as unusable in the report, and the quarantine is not released automatically. This command does not call a model, does not overwrite work results, and does not claim to have cleared an existing model context; the runbook has a complete runnable example.
 
-## 啟用方式與權限界線
+## Enabling it and permission boundaries
 
-一般 CLI 是 **governance 模式**。若 Agent 可以直接寫 SQLite、修改 broker 程式或執行操作者 CLI，就能繞過角色規則。短 prompt、關鍵字過濾、hooks 都不能取代權限隔離。
+The ordinary CLI runs in **governance mode**. An agent that can write SQLite directly, modify the broker code, or run the operator CLI can bypass the role rules. A short prompt, keyword filtering, and hooks cannot replace permission isolation.
 
 ```powershell
-# Windows PowerShell；只建立本專案的狀態目錄、產生可審閱設定
+# Windows PowerShell; only creates this project's state directory and prints reviewable settings
 New-Item -ItemType Directory -Force .se-state | Out-Null
 python se.py memory-config --db .se-state/memory.sqlite --scope project
 ```
 
-產生器輸出有實際絕對路徑的 MCP 與 permissions 設定片段，不改全域設定。MCP 以固定 worker 權限啟動；沙箱拒絕直接讀寫狀態目錄，保護 `.codex`、skills 與 broker 程式。詳見手冊中的啟用步驟：先移除各載入層的舊 `sandbox_mode` 設定，再合併新設定並建立**新任務**。其他 MCP、瀏覽器、連接器與核准後的外部工具有獨立權限，必須另行限制。
+The generator prints an MCP and permissions configuration fragment with real absolute paths and does not change global settings. The MCP starts with fixed worker authority; the sandbox denies direct reads and writes to the state directory and protects `.codex`, the skills, and the broker code. Follow the enabling steps in the runbook: first remove the old `sandbox_mode` setting from every loaded layer, then merge the new settings and create a **new task**. Other MCP servers, browsers, connectors, and approved external tools have their own permissions and must be restricted separately.
 
-目前已驗證的是拋棄式沙箱中的檔案邊界，並未替目前全權限任務切換權限。Hooks 的載入與信任狀態由 Codex 管理；請檢閱專案 hook 後在 Codex 的 hooks 介面明確信任。安裝工具不繞過信任機制。
+What has been verified so far is the file boundary in a disposable sandbox; permissions were not switched for the current full-permission task. Codex manages the loading and trust state of hooks. Review the project hooks, then trust them explicitly in the Codex hooks interface. The installer does not bypass the trust mechanism.
 
-## 安裝到另一個專案
+## Install into another project
 
-先從明確指定的 SE bundle 同步 skill（不猜 sibling repo，也不用 symlink）：
+First synchronize the skills from an explicitly specified SE bundle (it does not guess a sibling repo and does not use symlinks):
 
 ```powershell
 # Windows PowerShell
@@ -219,56 +221,58 @@ python scripts/sync_skills.py install --bundle C:/path/to/se-bundle-2.2.0 --dest
 python scripts/sync_skills.py check --dest .agents/skills
 ```
 
-預設只安裝九個核心 skill；需要 SE extended 集合時才加 `--with-extended`（例如 2.2.0 新增的 `se-agent-eval`：為 LLM 功能或 agent 設計可重跑的評估）。四個 Codex 專屬 skill 的 canonical 來源在 `skills-local/`，同步器會拒絕名稱衝突並以暫存目錄驗證後整體替換目的地。
+> **English edition:** `.agents/skills/` already contains the nine core skills translated from the Traditional Chinese SE 2.2.0 bundle, and `manifest.json` records the hash of each original file under `translation`. Because the bundle itself is in Chinese, `install` refuses to overwrite this directory unless you add `--replace-translation`. `check` works as before.
+
+By default only the nine core skills are installed. Add `--with-extended` only when you need the extended SE set (for example `se-agent-eval`, new in 2.2.0: design a rerunnable evaluation for an LLM feature or agent). The canonical source of the four Codex-specific skills is `skills-local/`. The synchronizer rejects name conflicts, verifies in a staging directory, and then replaces the destination as a whole.
 
 ```powershell
-# Windows PowerShell；先將 $target 設為你要使用的現有 Git 專案
-$target = Read-Host '目標 Git 專案的完整路徑'
+# Windows PowerShell; first set $target to the existing Git project you want to use
+$target = Read-Host 'Full path of the target Git project'
 python se.py install --target $target
 python se.py install --target $target --apply
 ```
 
-第一個指令只列計畫；第二個新增 `.codex` 原生角色、13 個 skills、精簡 `AGENTS.md` 與 `.se-codex` runtime/文件。已有檔案內容不同就整批停止，不覆寫、不自動合併。相同內容可重複安裝。沒有全域安裝、沒有依賴套件下載；遇既有 AGENTS/config 時，依 dry-run 清單逐項整合即可。
+The first command only lists the plan. The second adds the native `.codex` roles, 13 skills, a compact `AGENTS.md`, and the `.se-codex` runtime and documents. If any existing file has different content, the whole batch stops; nothing is overwritten or merged automatically. Identical content can be installed repeatedly. There is no global installation and no dependency download. If AGENTS or config files already exist, integrate them item by item from the dry-run list.
 
-安裝後從目標根目錄執行 `python .se-codex/se.py demo`；診斷目標配置時加 `--project .`。解除安裝請依安裝結果的 created 清單審閱個別新增檔案；工具沒有提供會誤刪其他檔案的遞迴解除安裝。
+After installation, run `python .se-codex/se.py demo` from the target root, and add `--project .` when diagnosing the target configuration. To uninstall, review the added files one by one from the `created` list in the installation result; the tool offers no recursive uninstall that could delete other files by mistake.
 
-## 專案結構
+## Project structure
 
 ```text
 Serendipity-Epiphany-Codex/
-├── AGENTS.md                 # 精簡入口、交付與記憶邊界
-├── se.py                     # CLI 入口
+├── AGENTS.md                 # Compact entry point, delivery and memory boundaries
+├── se.py                     # CLI entry point
 ├── .codex/
-│   ├── config.toml           # Codex 原生設定
-│   └── agents/               # Astra / Sol / Terra / Luna 角色配置
-├── skills-local/             # 4 個 SE-Codex 專屬 canonical skills
-├── scripts/sync_skills.py    # 合併、原子安裝與 hash 驗證
-├── .agents/skills/           # 9 個 SE 核心＋4 個本機 skill 的生成結果
-├── src/se_codex/             # 調度、執行、記憶與恢復 runtime
-├── tests/                   # 回歸與整合測試
-├── examples/                # 任務、目標與評測契約範例
-└── docs/                    # 操作手冊、設計與實測證據
+│   ├── config.toml           # Native Codex settings
+│   └── agents/               # Astra / Sol / Terra / Luna role configuration
+├── skills-local/             # 4 canonical SE-Codex-specific skills
+├── scripts/sync_skills.py    # Merge, atomic installation, and hash verification
+├── .agents/skills/           # Generated result: 9 SE core + 4 local skills (core skills in English)
+├── src/se_codex/             # Dispatch, execution, memory, and recovery runtime
+├── tests/                   # Regression and integration tests
+├── examples/                # Example task, goal, and benchmark contracts
+└── docs/                    # Runbooks, design, and measured evidence
 ```
 
-## 文件導覽
+## Documentation
 
-| 想做什麼 | 閱讀文件 |
+| What you want to do | Document to read |
 |---|---|
-| 執行開發任務或啟動目標 Agent | [執行操作與契約](docs/EXECUTION.md) |
-| 管理記憶、處理污染、確認恢復步驟 | [記憶操作手冊](docs/MEMORY_RUNBOOK.md) |
-| 理解 v0.3 的安全補強與驗證範圍 | [v0.3 迭代紀錄](docs/ITERATION_V03.md) |
-| 比較 harness 改善與模型差異 | [評測設計](docs/BENCHMARK.md) · [真實試跑結果](docs/PILOT_RESULTS.md) |
-| 查看環境診斷與沙箱測試的限制 | [驗證紀錄](docs/EVALUATION.md) |
-| 理解原版取捨與實作邊界 | [現況分析](docs/INSPECTION.md) · [實作規格](docs/IMPLEMENTATION_PLAN.md) |
-| 規劃更通用的自主能力 | [AGI 導入構想](docs/AGI_ROADMAP.md) |
+| Run development tasks or start the goal agent | [Execution and contracts](docs/EXECUTION.md) |
+| Manage memory, handle contamination, and confirm recovery steps | [Memory runbook](docs/MEMORY_RUNBOOK.md) |
+| Understand the v0.3 safety additions and verification scope | [v0.3 iteration record](docs/ITERATION_V03.md) |
+| Compare harness improvements and model differences | [Benchmark design](docs/BENCHMARK.md) · [Real pilot results](docs/PILOT_RESULTS.md) |
+| See environment diagnostics and the limits of the sandbox test | [Verification record](docs/EVALUATION.md) |
+| Understand what was kept from the original and the implementation boundaries | [Inspection of the original](docs/INSPECTION.md) · [Implementation specification](docs/IMPLEMENTATION_PLAN.md) |
+| Plan more general autonomous capabilities | [AGI adoption concept](docs/AGI_ROADMAP.md) |
 
-## 下一輪優先順序
+## Priorities for the next round
 
-若目標是往更通用、自主且能累積可靠經驗的 Agent 發展，見 [AGI 導入構想](docs/AGI_ROADMAP.md)。這是分階段設計提案；不將多模型與長期記憶直接宣稱為 AGI。
+If the aim is an agent that is more general and autonomous and can accumulate reliable experience, see the [AGI adoption concept](docs/AGI_ROADMAP.md). It is a phased design proposal and does not claim that multiple models plus long-term memory are AGI.
 
-1. 在實際提供 Astra 且額度可用的主機，完成原生多模型任務驗收，記錄延遲、耗用量與返工率，再調整難度分級。
-2. 在專用 worker 任務啟用生成的權限配置，驗證 MCP、其他工具與實際資料庫的整體邊界；高敏感環境改用獨立 OS 身分或受管 broker。
-3. 為真正使用的外部工具接入 receipt 與補償介面。先接 Git/檔案工作流，再根據需求擴充。
-4. 依實際召回品質決定是否需要語意檢索。現版採關鍵字檢索，不先加入向量資料庫。
+1. On a host that actually provides Astra with quota available, complete acceptance of native multi-model tasks, record latency, usage, and rework rate, and then adjust the difficulty tiers.
+2. Enable the generated permission configuration in a dedicated worker task, and verify the overall boundary of MCP, other tools, and the real database. For highly sensitive environments, use a separate OS identity or a managed broker.
+3. Connect receipts and a compensation interface to external tools that are actually used. Start with Git / file workflows, then expand as needed.
+4. Decide whether semantic retrieval is needed from the actual recall quality. The current version uses keyword retrieval and does not add a vector database up front.
 
-不包含全域記憶匯入、既有聊天內容清洗、跨資料庫災難重建、自動部署或 GitHub 推送。這些都需要各自的資料與驗收條件。
+Not included: importing global memory, cleaning existing chat content, rebuilding across databases after a disaster, automatic deployment, or GitHub pushes. Each of these needs its own data and acceptance criteria.

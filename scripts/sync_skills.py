@@ -52,9 +52,9 @@ def read_json(path: Path) -> dict[str, Any]:
         with path.open("r", encoding="utf-8", newline="") as stream:
             value = json.load(stream)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise SyncError(f"無法讀取 {path}：{error}") from error
+        raise SyncError(f"Cannot read {path}: {error}") from error
     if not isinstance(value, dict):
-        raise SyncError(f"{path} 必須是 JSON object")
+        raise SyncError(f"{path} must be a JSON object")
     return value
 
 
@@ -76,32 +76,32 @@ def validate(root: Path) -> list[str]:
     problems: list[str] = []
     path = root / MANIFEST
     if not path.is_file():
-        return [f"缺少 {MANIFEST}"]
+        return [f"Missing {MANIFEST}"]
     try:
         manifest = read_json(path)
     except SyncError as error:
         return [str(error)]
     required = {"schema_version", "bundle_version", "source_repo", "source_commit", "local_source", "files"}
     for key in sorted(required - manifest.keys()):
-        problems.append(f"manifest 缺少欄位：{key}")
+        problems.append(f"manifest is missing field: {key}")
     if manifest.get("schema_version") != SCHEMA_VERSION:
-        problems.append(f"不支援 schema_version：{manifest.get('schema_version')!r}")
+        problems.append(f"Unsupported schema_version: {manifest.get('schema_version')!r}")
     items = manifest.get("files")
     if not isinstance(items, list):
-        return [*problems, "manifest files 必須是 array"]
+        return [*problems, "manifest files must be an array"]
     expected: dict[str, str] = {}
     for index, item in enumerate(items):
         if not isinstance(item, dict) or set(item) != {"path", "sha256"}:
-            problems.append(f"files[{index}] 格式錯誤")
+            problems.append(f"files[{index}] has an invalid format")
             continue
         relative, digest = item["path"], item["sha256"]
         candidate = Path(relative) if isinstance(relative, str) else Path()
         if not relative or "\\" in relative or candidate.is_absolute() or ".." in candidate.parts:
-            problems.append(f"files[{index}] 路徑錯誤：{relative!r}")
+            problems.append(f"files[{index}] has an invalid path: {relative!r}")
         elif relative in expected:
-            problems.append(f"manifest 重複路徑：{relative}")
+            problems.append(f"manifest has a duplicate path: {relative}")
         elif not isinstance(digest, str) or len(digest) != 64:
-            problems.append(f"files[{index}] sha256 格式錯誤：{relative}")
+            problems.append(f"files[{index}] has an invalid sha256: {relative}")
         else:
             expected[relative] = digest
     actual = {
@@ -110,13 +110,13 @@ def validate(root: Path) -> list[str]:
         if path.is_file() and path.name != MANIFEST
     }
     for relative in sorted(expected.keys() - actual):
-        problems.append(f"缺檔：{relative}")
+        problems.append(f"Missing file: {relative}")
     for relative in sorted(actual - expected.keys()):
-        problems.append(f"多檔：{relative}")
+        problems.append(f"Unexpected file: {relative}")
     for relative in sorted(actual & expected.keys()):
         digest = file_hash(root / relative)
         if digest != expected[relative]:
-            problems.append(f"hash 不符：{relative}（預期 {expected[relative]}，實際 {digest}）")
+            problems.append(f"Hash mismatch: {relative} (expected {expected[relative]}, actual {digest})")
     return problems
 
 
@@ -129,33 +129,46 @@ def _git_value(root: Path, *arguments: str) -> str:
         encoding="utf-8",
     )
     if result.returncode:
-        raise SyncError(f"git {' '.join(arguments)} 失敗：{result.stderr.strip()}")
+        raise SyncError(f"git {' '.join(arguments)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
 
 
 def _copy_skill(source: Path, destination: Path) -> None:
     if not (source / "SKILL.md").is_file():
-        raise SyncError(f"skill 缺少 SKILL.md：{source}")
+        raise SyncError(f"Skill is missing SKILL.md: {source}")
     shutil.copytree(source, destination)
 
 
-def install(bundle: Path, local: Path, dest: Path, with_extended: bool) -> None:
+def _refuse_to_drop_translation(dest: Path) -> None:
+    """The published skills are a translation; the upstream bundle is not."""
+    if not (dest / MANIFEST).is_file():
+        return
+    translation = read_json(dest / MANIFEST).get("translation")
+    if translation:
+        language = translation.get("language") if isinstance(translation, dict) else translation
+        raise SyncError(f"{dest} holds a translated edition ({language}); installing the bundle would replace it. "
+                        "Use another --dest to compare, or pass --replace-translation to overwrite it")
+
+
+def install(bundle: Path, local: Path, dest: Path, with_extended: bool, replace_translation: bool = False) -> None:
+    if not replace_translation:
+        _refuse_to_drop_translation(dest)
     source_manifest = read_json(bundle / MANIFEST)
     required = {"schema_version", "bundle_version", "source_repo", "source_commit", "files"}
     if required - source_manifest.keys():
-        raise SyncError("SE bundle manifest 缺少必要欄位")
+        raise SyncError("SE bundle manifest is missing required fields")
     expected_source = {item["path"]: item["sha256"] for item in source_manifest["files"]}
     for relative, digest in expected_source.items():
         path = bundle / relative
         if not path.is_file() or file_hash(path) != digest:
-            raise SyncError(f"SE bundle 驗證失敗：{relative}")
+            raise SyncError(f"SE bundle verification failed: {relative}")
 
     core = sorted(path for path in bundle.glob("se-*") if path.is_dir())
     if len(core) != 9:
-        raise SyncError(f"SE bundle 必須含 9 個核心 skill，實際為 {len(core)}")
+        raise SyncError(f"SE bundle must contain 9 core skills, found {len(core)}")
     local_paths = sorted(path for path in local.glob("se-*") if path.is_dir())
     if {path.name for path in local_paths} != LOCAL_SKILLS:
-        raise SyncError("skills-local 必須且只能包含 se-kernel、se-memory、se-recover、se-git")
+        raise SyncError("skills-local must contain exactly se-kernel, se-memory, se-recover, and se-git")
     core_names = {path.name for path in core}
     # The bundle may retain extended variants of core skills for compatibility. The
     # canonical top-level core wins; --with-extended adds only distinct skill names.
@@ -165,7 +178,7 @@ def install(bundle: Path, local: Path, dest: Path, with_extended: bool) -> None:
     names = [path.name for path in [*core, *extended, *local_paths]]
     duplicates = sorted({name for name in names if names.count(name) > 1})
     if duplicates:
-        raise SyncError("skill 名稱衝突：" + ", ".join(duplicates))
+        raise SyncError("Skill name conflict: " + ", ".join(duplicates))
 
     parent = dest.parent.resolve()
     parent.mkdir(parents=True, exist_ok=True)
@@ -192,7 +205,7 @@ def install(bundle: Path, local: Path, dest: Path, with_extended: bool) -> None:
         write_json(stage / MANIFEST, combined)
         problems = validate(stage)
         if problems:
-            raise SyncError("暫存目錄驗證失敗：\n" + "\n".join(problems))
+            raise SyncError("Staging directory verification failed:\n" + "\n".join(problems))
         if backup.exists():
             shutil.rmtree(backup)
         if dest.exists():
@@ -220,6 +233,8 @@ def parser() -> argparse.ArgumentParser:
     install_parser.add_argument("--dest", type=Path, required=True)
     install_parser.add_argument("--local", type=Path, default=Path(__file__).resolve().parents[1] / "skills-local")
     install_parser.add_argument("--with-extended", action="store_true")
+    install_parser.add_argument("--replace-translation", action="store_true",
+                                help="Overwrite a translated destination with the bundle's original text")
     check_parser = commands.add_parser("check")
     check_parser.add_argument("--dest", type=Path, required=True)
     return result
@@ -229,15 +244,16 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser().parse_args(argv)
     try:
         if arguments.command == "install":
-            install(arguments.bundle.resolve(), arguments.local.resolve(), arguments.dest.resolve(), arguments.with_extended)
+            install(arguments.bundle.resolve(), arguments.local.resolve(), arguments.dest.resolve(), arguments.with_extended,
+                    arguments.replace_translation)
         else:
             problems = validate(arguments.dest.resolve())
             if problems:
-                raise SyncError("驗證失敗：\n" + "\n".join(problems))
+                raise SyncError("Verification failed:\n" + "\n".join(problems))
     except (OSError, SyncError) as error:
-        print(f"錯誤：{error}", file=sys.stderr)
+        print(f"Error: {error}", file=sys.stderr)
         return 1
-    print("通過")
+    print("OK")
     return 0
 
 
