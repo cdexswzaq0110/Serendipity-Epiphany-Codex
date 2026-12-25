@@ -51,7 +51,7 @@ The two skipped tests need to create a real symlink, and Windows returned WinErr
 4. A snapshot is neither model context nor a full backup; it is bound to the original store and the retained safety log, and an incomplete disaster rebuild is refused.
 5. The original host diagnostics assumed that the skills/hooks response was a flat array; real testing showed nested data per cwd, which was fixed with a regression test.
 6. A hook's cwd may be a subdirectory; it now uses the Git root plus a runpy launcher and was verified with the actual shell after installation.
-7. The planner output keeps the original write paths, goal, and acceptance conditions, and uses separately resolved paths to detect conflicts, so that planning does not lose information the worker needs.
+7. The planner output keeps the original write paths, goal, and acceptance criteria, and uses separately resolved paths to detect conflicts, so that planning does not lose information the worker needs.
 
 ## Capabilities that still cannot be claimed
 
